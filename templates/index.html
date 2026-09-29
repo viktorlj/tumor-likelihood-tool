@@ -20,17 +20,15 @@
     <div class="mp-background-glow" aria-hidden="true"></div>
     <main class="mp-layout">
       <section class="mp-panel hero mp-animate-in">
-        <p class="mp-eyebrow">AACR GENIE Inference</p>
-        <h1>Mutation/CNA Tumor Likelihood Tool</h1>
+        <p class="mp-eyebrow">AACR GENIE · BALL</p>
+        <h1>Tumor Likelihood Tool</h1>
         <p class="mp-subtitle">
-          Submit one or more mutation and copy-number events to rank likely cancer origins.
-          Posterior values use GENIE prevalence priors.
+          Submit positive mutations, copy-number alterations, or supported structural-variant
+          anchors to rank 23 broad tumor classes with the frozen BALL model.
         </p>
         <p class="mp-warning-bar">
-          For research use and clinical decision support only. Not a standalone diagnostic device.
-          Outputs may be incomplete or incorrect and must be reviewed by qualified experts in the
-          full clinical, laboratory, and histopathological context. The authors assume no
-          responsibility for clinical decisions or other consequences of use.
+          For research use only. Not for diagnosis, treatment selection, or clinical validation.
+          Outputs may be incomplete or incorrect and must not be used as standalone clinical evidence.
         </p>
         <p style="margin: 10px 0 0; font-size: 0.88rem;">
           <a href="/tutorial" class="tutorial-link">How to read the results &rarr;</a>
@@ -54,6 +52,14 @@
                 <button type="button" id="add-cna" class="mp-btn-secondary">Add CNA</button>
               </div>
               <div id="cna-rows" class="mp-grid"></div>
+            </div>
+
+            <div class="form-section">
+              <div class="section-head mp-flex mp-between">
+                <h2>Structural Variant Anchors</h2>
+                <button type="button" id="add-sv" class="mp-btn-secondary">Add SV</button>
+              </div>
+              <div id="sv-rows" class="mp-grid"></div>
             </div>
           </div>
 
@@ -98,6 +104,14 @@
       </div>
     </template>
 
-    <script src="/static/app.js?v=7" defer></script>
+    <template id="sv-row-template">
+      <div class="row sv-row">
+        <input type="text" class="sv-gene" placeholder="Anchor gene (e.g., ALK)" required />
+        <span class="mp-soft">Positive event only</span>
+        <button type="button" class="remove-row mp-btn-danger" aria-label="Remove structural variant">Remove</button>
+      </div>
+    </template>
+
+    <script src="/static/app.js?v=8" defer></script>
   </body>
 </html>

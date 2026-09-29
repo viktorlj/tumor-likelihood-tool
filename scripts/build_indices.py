@@ -1,565 +1,244 @@
-"""Build compact webapp indices from enrichment result tables.
-
-Usage:
-    source .venv/bin/activate
-    python webapp/scripts/build_indices.py
-"""
+#!/usr/bin/env python3
+"""Export the validated BALL model and shared-core profile tables for the web app."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
-from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 
-FE_EPSILON = 1e-6
-FE_MAX = 1e6
+MODEL_RUN = "shared_core_sv_current_pairs_retro_heldout_20260921_b"
+PROFILE_RUN = "shared_core_web_profiles_20260910_a"
+EXPECTED_MODEL_SHA256 = "98f114e7c6bc2be84660a827c66efc2616f21e63a346e8c27eb7be445af729bb"
+EXPECTED_PROFILE_MANIFEST_SHA256 = "5cc528044ee1736ee677e52b7eb1d7ff96bccbf3868e6ad378ecbf4e9fa15a92"
 
 
-@dataclass(frozen=True)
-class SourcePaths:
-    """Input paths used for artifact generation."""
-
-    clinical: Path
-    mut_allele_detailed: Path
-    mut_gene_detailed: Path
-    cna_detailed: Path
-    mut_allele_tumor: Path
-    mut_gene_tumor: Path
-    cna_tumor: Path
-    pair_mut_mut_tumor: Path
-    pair_mut_amp_tumor: Path
-    pair_mut_del_tumor: Path
+def file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
-def _infer_paths(root: Path) -> SourcePaths:
-    results = root / "results"
-    return SourcePaths(
-        clinical=results / "selection_output" / "clinical_samples_grouped.csv",
-        mut_allele_detailed=(
-            results
-            / "mutation_enrichment"
-            / "by_cancer_type_detailed"
-            / "allele_enrichment_all.csv"
-        ),
-        mut_gene_detailed=(
-            results
-            / "mutation_enrichment"
-            / "by_cancer_type_detailed"
-            / "gene_enrichment_all.csv"
-        ),
-        cna_detailed=(
-            results
-            / "cna_enrichment"
-            / "by_cancer_type_detailed"
-            / "cna_enrichment_all.csv"
-        ),
-        mut_allele_tumor=(
-            results / "mutation_enrichment" / "by_tumor_type" / "allele_enrichment_all.csv"
-        ),
-        mut_gene_tumor=(
-            results / "mutation_enrichment" / "by_tumor_type" / "gene_enrichment_all.csv"
-        ),
-        cna_tumor=(
-            results / "cna_enrichment" / "by_tumor_type" / "cna_enrichment_all.csv"
-        ),
-        pair_mut_mut_tumor=(
-            results / "genepair_enrichment" / "by_tumor_type" / "genepair_mut_mut_all.csv"
-        ),
-        pair_mut_amp_tumor=(
-            results / "genepair_enrichment" / "by_tumor_type" / "genepair_mut_amp_all.csv"
-        ),
-        pair_mut_del_tumor=(
-            results / "genepair_enrichment" / "by_tumor_type" / "genepair_mut_del_all.csv"
-        ),
-    )
+def require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
 
 
-def _require_files(paths: SourcePaths) -> None:
-    missing = [str(path) for path in paths.__dict__.values() if not path.exists()]
-    if missing:
-        raise FileNotFoundError(f"Missing required input files: {', '.join(missing)}")
+def write_json(path: Path, value: object) -> None:
+    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
-def _fold_expr() -> pl.Expr:
-    return pl.col("Fold_Enrichment").cast(pl.Float64).clip(FE_EPSILON, FE_MAX)
+def _profile_frame(path: Path) -> pl.DataFrame:
+    frame = pl.read_csv(path, infer_schema_length=10000, null_values=[""])
+    if frame.schema.get("display_eligible") != pl.Boolean:
+        frame = frame.with_columns(
+            pl.col("display_eligible")
+            .cast(pl.String)
+            .str.to_lowercase()
+            .eq("true")
+            .alias("display_eligible")
+        )
+    return frame
 
 
-def _log_bf_expr() -> pl.Expr:
-    return _fold_expr().log()
+def build(output_dir: Path, analysis_root: Path) -> dict[str, object]:
+    model_source = analysis_root / "data/derived" / MODEL_RUN / "final_model.npz"
+    model_report = analysis_root / "reports/generated" / MODEL_RUN
+    profile_source = analysis_root / "reports/generated" / PROFILE_RUN
+    profile_validation = profile_source.parent / f"{PROFILE_RUN}_validation.json"
 
-
-def _protein_key_expr() -> pl.Expr:
-    return (
-        pl.col("HGVSp_Short")
-        .cast(pl.Utf8)
-        .str.strip_chars()
-        .str.to_uppercase()
-        .str.replace(r"^P\.", "")
-    )
-
-
-def _gene_expr(column: str) -> pl.Expr:
-    return pl.col(column).cast(pl.Utf8).str.strip_chars().str.to_uppercase()
-
-
-def _class_expr() -> pl.Expr:
-    return pl.col("Group").cast(pl.Utf8)
-
-
-def _base_event_columns(
-    event_id: pl.Expr,
-    event_label: pl.Expr,
-    evidence_type: str,
-    gene: pl.Expr,
-    protein_key: pl.Expr | None,
-    cna_state: pl.Expr | None,
-    pair_type: pl.Expr | None,
-    gene1: pl.Expr | None,
-    gene2: pl.Expr | None,
-    affected_count: pl.Expr | None = None,
-    group_total: pl.Expr | None = None,
-) -> list[pl.Expr]:
-    return [
-        event_id.alias("event_id"),
-        event_label.alias("event_label"),
-        pl.lit(evidence_type).alias("evidence_type"),
-        _class_expr().alias("class_name"),
-        _fold_expr().alias("fold_enrichment"),
-        _log_bf_expr().alias("log_bf"),
-        pl.col("P_Value").cast(pl.Float64).alias("p_value"),
-        pl.col("Q_Value").cast(pl.Float64).alias("q_value"),
-        (affected_count if affected_count is not None else pl.lit(None, dtype=pl.Int64)).alias(
-            "affected_count"
-        ),
-        (group_total if group_total is not None else pl.lit(None, dtype=pl.Int64)).alias(
-            "group_total"
-        ),
-        gene.alias("gene"),
-        (protein_key if protein_key is not None else pl.lit(None, dtype=pl.String)).alias(
-            "protein_key"
-        ),
-        (cna_state if cna_state is not None else pl.lit(None, dtype=pl.String)).alias(
-            "cna_state"
-        ),
-        (pair_type if pair_type is not None else pl.lit(None, dtype=pl.String)).alias(
-            "pair_type"
-        ),
-        (gene1 if gene1 is not None else pl.lit(None, dtype=pl.String)).alias("gene1"),
-        (gene2 if gene2 is not None else pl.lit(None, dtype=pl.String)).alias("gene2"),
+    required = [
+        model_source,
+        model_report / "deployment_calibration.json",
+        model_report / "heldout_summary.json",
+        model_report / "fit_diagnostics.json",
+        profile_source / "manifest.json",
+        profile_validation,
+        profile_source / "evidence_tumor_compat.csv",
+        profile_source / "evidence_subtype_compat.csv",
+        profile_source / "event_catalog.json",
+        profile_source / "priors_tumor.json",
+        profile_source / "subtype_proportions.json",
+        profile_source / "tumor_mapping.json",
     ]
-
-
-def _mutation_allele_events(path: Path) -> pl.LazyFrame:
-    gene = _gene_expr("Hugo_Symbol")
-    protein_key = _protein_key_expr()
-    event_id = pl.concat_str([pl.lit("MUT_ALLELE|"), gene, pl.lit("|"), protein_key])
-    event_label = pl.concat_str([gene, pl.lit(" p."), protein_key])
-
-    return (
-        pl.scan_csv(path)
-        .filter(
-            pl.col("HGVSp_Short").is_not_null()
-            & (pl.col("HGVSp_Short").cast(pl.Utf8).str.strip_chars().str.len_chars() > 0)
-            & (pl.col("Fold_Enrichment").cast(pl.Float64) > 0)
-        )
-        .select(
-            _base_event_columns(
-                event_id=event_id,
-                event_label=event_label,
-                evidence_type="mutation_allele",
-                gene=gene,
-                protein_key=protein_key,
-                cna_state=None,
-                pair_type=None,
-                gene1=None,
-                gene2=None,
-                affected_count=pl.col("Mutation_Count").cast(pl.Int64),
-                group_total=pl.col("Group_Sample_Count").cast(pl.Int64),
-            )
-        )
+    missing = [str(path) for path in required if not path.exists()]
+    require(not missing, f"Missing source artifacts: {', '.join(missing)}")
+    require(file_sha256(model_source) == EXPECTED_MODEL_SHA256, "Final BALL model hash changed")
+    require(
+        file_sha256(profile_source / "manifest.json") == EXPECTED_PROFILE_MANIFEST_SHA256,
+        "Shared-core web profile manifest hash changed",
     )
-
-
-def _mutation_gene_events(path: Path) -> pl.LazyFrame:
-    gene = _gene_expr("Gene")
-    event_id = pl.concat_str([pl.lit("MUT_GENE|"), gene])
-    event_label = pl.concat_str([gene, pl.lit(" mutation")])
-
-    return (
-        pl.scan_csv(path)
-        .filter(pl.col("Fold_Enrichment").cast(pl.Float64) > 0)
-        .select(
-            _base_event_columns(
-                event_id=event_id,
-                event_label=event_label,
-                evidence_type="mutation_gene",
-                gene=gene,
-                protein_key=None,
-                cna_state=None,
-                pair_type=None,
-                gene1=None,
-                gene2=None,
-                affected_count=pl.col("Mutated_Samples").cast(pl.Int64),
-                group_total=pl.col("Total_Samples_Group").cast(pl.Int64),
-            )
-        )
-    )
-
-
-def _cna_events(path: Path) -> pl.LazyFrame:
-    gene = _gene_expr("Hugo_Symbol")
-    cna_state = pl.col("CNA_Type").cast(pl.Utf8).str.strip_chars()
-    cna_token = (
-        pl.when(cna_state == "Amplification")
-        .then(pl.lit("AMP"))
-        .when(cna_state == "DeepDeletion")
-        .then(pl.lit("DEL"))
-        .otherwise(pl.lit(""))
-    )
-    event_id = pl.concat_str([pl.lit("CNA|"), gene, pl.lit("|"), cna_token])
-    event_label = pl.concat_str([gene, pl.lit(" "), cna_state])
-
-    return (
-        pl.scan_csv(path)
-        .filter(cna_state.is_in(["Amplification", "DeepDeletion"]))
-        .filter(pl.col("Fold_Enrichment").cast(pl.Float64) > 0)
-        .select(
-            _base_event_columns(
-                event_id=event_id,
-                event_label=event_label,
-                evidence_type="cna",
-                gene=gene,
-                protein_key=None,
-                cna_state=cna_state,
-                pair_type=None,
-                gene1=None,
-                gene2=None,
-                affected_count=pl.col("CNA_Count").cast(pl.Int64),
-                group_total=pl.col("Group_Sample_Count").cast(pl.Int64),
-            )
-        )
-    )
-
-
-def _pair_mut_mut_events(path: Path) -> pl.LazyFrame:
-    gene1 = _gene_expr("Gene1")
-    gene2 = _gene_expr("Gene2")
-    g_lo = pl.min_horizontal(gene1, gene2)
-    g_hi = pl.max_horizontal(gene1, gene2)
-
-    event_id = pl.concat_str([pl.lit("PAIR|MUT_MUT|"), g_lo, pl.lit("|"), g_hi])
-    event_label = pl.concat_str([g_lo, pl.lit(" + "), g_hi, pl.lit(" (mut-mut)")])
-
-    return (
-        pl.scan_csv(path)
-        .filter(pl.col("Fold_Enrichment").cast(pl.Float64) > 0)
-        .select(
-            _base_event_columns(
-                event_id=event_id,
-                event_label=event_label,
-                evidence_type="pair_mut_mut",
-                gene=pl.lit(None, dtype=pl.String),
-                protein_key=None,
-                cna_state=None,
-                pair_type=pl.lit("Mutation×Mutation"),
-                gene1=g_lo,
-                gene2=g_hi,
-                affected_count=pl.col("Pair_Count_Group").cast(pl.Int64),
-                group_total=pl.col("Group_Sample_Count").cast(pl.Int64),
-            )
-        )
-    )
-
-
-def _pair_mut_amp_events(path: Path) -> pl.LazyFrame:
-    gene1 = _gene_expr("Gene1")
-    gene2 = _gene_expr("Gene2")
-    event_id = pl.concat_str([pl.lit("PAIR|MUT_AMP|"), gene1, pl.lit("|"), gene2])
-    event_label = pl.concat_str([gene1, pl.lit(" mutation + "), gene2, pl.lit(" amp")])
-
-    return (
-        pl.scan_csv(path)
-        .filter(pl.col("Fold_Enrichment").cast(pl.Float64) > 0)
-        .select(
-            _base_event_columns(
-                event_id=event_id,
-                event_label=event_label,
-                evidence_type="pair_mut_amp",
-                gene=pl.lit(None, dtype=pl.String),
-                protein_key=None,
-                cna_state=None,
-                pair_type=pl.lit("Mutation×Amplification"),
-                gene1=gene1,
-                gene2=gene2,
-                affected_count=pl.col("Pair_Count_Group").cast(pl.Int64),
-                group_total=pl.col("Group_Sample_Count").cast(pl.Int64),
-            )
-        )
-    )
-
-
-def _pair_mut_del_events(path: Path) -> pl.LazyFrame:
-    gene1 = _gene_expr("Gene1")
-    gene2 = _gene_expr("Gene2")
-    event_id = pl.concat_str([pl.lit("PAIR|MUT_DEL|"), gene1, pl.lit("|"), gene2])
-    event_label = pl.concat_str([gene1, pl.lit(" mutation + "), gene2, pl.lit(" deep-del")])
-
-    return (
-        pl.scan_csv(path)
-        .filter(pl.col("Fold_Enrichment").cast(pl.Float64) > 0)
-        .select(
-            _base_event_columns(
-                event_id=event_id,
-                event_label=event_label,
-                evidence_type="pair_mut_del",
-                gene=pl.lit(None, dtype=pl.String),
-                protein_key=None,
-                cna_state=None,
-                pair_type=pl.lit("Mutation×DeepDeletion"),
-                gene1=gene1,
-                gene2=gene2,
-                affected_count=pl.col("Pair_Count_Group").cast(pl.Int64),
-                group_total=pl.col("Group_Sample_Count").cast(pl.Int64),
-            )
-        )
-    )
-
-
-def _collect_evidence(frames: list[pl.LazyFrame]) -> pl.DataFrame:
-    evidence_df = pl.concat(frames, how="vertical_relaxed").collect(engine="streaming")
-    return evidence_df.unique(subset=["event_id", "class_name"], keep="first")
-
-
-def _build_priors(
-    clinical_path: Path,
-    class_column: str,
-    level: str,
-    exclude_blank: bool,
-) -> dict[str, object]:
-    clinical = pl.read_csv(clinical_path)
-    class_expr = pl.col(class_column).cast(pl.Utf8).str.strip_chars()
-
-    if exclude_blank:
-        clinical = clinical.filter(class_expr.is_not_null() & (class_expr != ""))
-    else:
-        clinical = clinical.filter(class_expr.is_not_null())
-
-    counts = (
-        clinical.group_by(class_column)
-        .agg(pl.len().alias("sample_count"))
-        .sort("sample_count", descending=True)
-    )
-
-    total = int(counts["sample_count"].sum())
-    classes: list[dict[str, object]] = []
-
-    for row in counts.iter_rows(named=True):
-        class_name = str(row[class_column]).strip()
-        if exclude_blank and not class_name:
-            continue
-
-        sample_count = int(row["sample_count"])
-        prior_probability = sample_count / total
-        classes.append(
-            {
-                "class_name": class_name,
-                "sample_count": sample_count,
-                "prior_probability": prior_probability,
-            }
-        )
-
-    return {
-        "level": level,
-        "class_column": class_column,
-        "total_samples": total,
-        "classes": classes,
-    }
-
-
-def _build_tumor_mapping(clinical_path: Path) -> dict[str, list[str]]:
-    """Map each TUMOR_TYPE to its CANCER_TYPE_DETAILED subtypes, sorted by sample count."""
-    clinical = pl.read_csv(clinical_path)
-    clinical = clinical.filter(
-        pl.col("TUMOR_TYPE").cast(pl.Utf8).str.strip_chars().is_not_null()
-        & (pl.col("TUMOR_TYPE").cast(pl.Utf8).str.strip_chars() != "")
-    )
-
-    counts = (
-        clinical.group_by(["TUMOR_TYPE", "CANCER_TYPE_DETAILED"])
-        .agg(pl.len().alias("n"))
-        .sort("n", descending=True)
-    )
-
-    mapping: dict[str, list[str]] = {}
-    for row in counts.iter_rows(named=True):
-        tumor = str(row["TUMOR_TYPE"]).strip()
-        detailed = str(row["CANCER_TYPE_DETAILED"]).strip()
-        if tumor and detailed:
-            mapping.setdefault(tumor, []).append(detailed)
-
-    return mapping
-
-
-def _build_event_catalog(
-    detailed_df: pl.DataFrame,
-    tumor_df: pl.DataFrame,
-) -> dict[str, object]:
-    combined = pl.concat(
-        [
-            detailed_df.with_columns(pl.lit("detailed").alias("level")),
-            tumor_df.with_columns(pl.lit("tumor").alias("level")),
-        ],
-        how="vertical_relaxed",
-    )
-
-    mutation_genes = (
-        combined.filter(pl.col("evidence_type").is_in(["mutation_allele", "mutation_gene"]))
-        .select(pl.col("gene"))
-        .drop_nulls()
-        .unique()
-        .sort("gene")
-        .get_column("gene")
-        .to_list()
-    )
-
-    cna_genes = (
-        combined.filter(pl.col("evidence_type") == "cna")
-        .select(pl.col("gene"))
-        .drop_nulls()
-        .unique()
-        .sort("gene")
-        .get_column("gene")
-        .to_list()
-    )
-
-    protein_keys = (
-        combined.filter(pl.col("evidence_type") == "mutation_allele")
-        .select(pl.col("protein_key"))
-        .drop_nulls()
-        .unique()
-        .sort("protein_key")
-        .head(500)
-        .get_column("protein_key")
-        .to_list()
-    )
-
-    return {
-        "supported_cna_states": ["Amplification", "DeepDeletion"],
-        "mutation_genes": mutation_genes,
-        "cna_genes": cna_genes,
-        "example_protein_keys": protein_keys,
-        "event_counts": {
-            "detailed": int(detailed_df.height),
-            "tumor": int(tumor_df.height),
-        },
-    }
-
-
-def build_indices(output_dir: Path, root: Path) -> dict[str, object]:
-    """Build all artifact files and return summary metadata."""
-    paths = _infer_paths(root)
-    _require_files(paths)
+    require(json.loads(profile_validation.read_text())["status"] == "passed",
+            "Shared-core web profile validation did not pass")
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    public_model = output_dir / "ball_model.npz"
+    with np.load(model_source) as source:
+        classes = np.asarray(source["classes"])
+        priors = np.asarray(source["priors"], dtype=np.float64)
+        class_counts = np.asarray(source["class_counts"], dtype=np.int64)
+        feature_names = np.asarray(source["feature_names"])
+        mean64 = np.asarray(source["mean"], dtype=np.float64)
+        draws64 = np.asarray(source["draws"], dtype=np.float64)
+        mean32 = mean64.astype(np.float32)
+        draws32 = draws64.astype(np.float32)
+        max_abs_error = max(
+            float(np.max(np.abs(mean64 - mean32))),
+            float(np.max(np.abs(draws64 - draws32))),
+        )
+        np.savez_compressed(
+            public_model,
+            mean=mean32,
+            draws=draws32,
+            priors=priors,
+            class_counts=class_counts,
+            feature_names=feature_names,
+            classes=classes,
+        )
 
-    print("[1/5] Building priors...")
-    priors_detailed = _build_priors(
-        clinical_path=paths.clinical,
-        class_column="CANCER_TYPE_DETAILED",
-        level="detailed",
-        exclude_blank=False,
-    )
-    priors_tumor = _build_priors(
-        clinical_path=paths.clinical,
-        class_column="TUMOR_TYPE",
-        level="tumor",
-        exclude_blank=True,
-    )
+    broad = _profile_frame(profile_source / "evidence_tumor_compat.csv")
+    subtype = _profile_frame(profile_source / "evidence_subtype_compat.csv")
+    broad.write_parquet(output_dir / "evidence_tumor.parquet", compression="zstd")
+    subtype.write_parquet(output_dir / "evidence_detailed.parquet", compression="zstd")
 
-    print("[2/5] Building detailed evidence table...")
-    detailed_df = _collect_evidence(
-        [
-            _mutation_allele_events(paths.mut_allele_detailed),
-            _mutation_gene_events(paths.mut_gene_detailed),
-            _cna_events(paths.cna_detailed),
-        ]
-    )
-
-    print("[3/5] Building tumor evidence table...")
-    tumor_df = _collect_evidence(
-        [
-            _mutation_allele_events(paths.mut_allele_tumor),
-            _mutation_gene_events(paths.mut_gene_tumor),
-            _cna_events(paths.cna_tumor),
-            _pair_mut_mut_events(paths.pair_mut_mut_tumor),
-            _pair_mut_amp_events(paths.pair_mut_amp_tumor),
-            _pair_mut_del_events(paths.pair_mut_del_tumor),
-        ]
-    )
-
-    print("[4/6] Building event catalog...")
-    event_catalog = _build_event_catalog(detailed_df=detailed_df, tumor_df=tumor_df)
-
-    print("[5/6] Building tumor type mapping...")
-    tumor_mapping = _build_tumor_mapping(paths.clinical)
-
-    print("[6/6] Writing artifacts...")
-    (output_dir / "priors_detailed.json").write_text(
-        json.dumps(priors_detailed, indent=2)
-    )
-    (output_dir / "priors_tumor.json").write_text(json.dumps(priors_tumor, indent=2))
-
-    detailed_df.write_parquet(output_dir / "evidence_detailed.parquet", compression="zstd")
-    tumor_df.write_parquet(output_dir / "evidence_tumor.parquet", compression="zstd")
-
-    (output_dir / "event_catalog.json").write_text(json.dumps(event_catalog, indent=2))
-    (output_dir / "tumor_mapping.json").write_text(json.dumps(tumor_mapping, indent=2))
-
-    manifest = {
-        "model_version": f"genie-webapp-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}",
-        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "sources": {name: str(path) for name, path in paths.__dict__.items()},
-        "rows": {
-            "evidence_detailed": int(detailed_df.height),
-            "evidence_tumor": int(tumor_df.height),
-            "priors_detailed_classes": len(priors_detailed["classes"]),
-            "priors_tumor_classes": len(priors_tumor["classes"]),
-        },
+    profile_priors = json.loads((profile_source / "priors_tumor.json").read_text())
+    profile_counts = {row["class_name"]: int(row["sample_count"])
+                      for row in profile_priors["classes"]}
+    require(tuple(profile_counts) == tuple(str(value) for value in classes),
+            "Profile and BALL class order differ")
+    require(np.array_equal(class_counts, [profile_counts[str(value)] for value in classes]),
+            "Profile and BALL class counts differ")
+    tumor_priors = {
+        "level": "tumor",
+        "class_column": "tumor_type",
+        "total_samples": int(class_counts.sum()),
+        "prior_definition": "Jeffreys-smoothed development class frequencies frozen with BALL",
+        "classes": [
+            {
+                "class_name": str(name),
+                "sample_count": int(count),
+                "prior_probability": float(prior),
+            }
+            for name, count, prior in zip(classes, class_counts, priors)
+        ],
     }
-    (output_dir / "build_manifest.json").write_text(json.dumps(manifest, indent=2))
+    write_json(output_dir / "priors_tumor.json", tumor_priors)
 
+    subtype_source = json.loads((profile_source / "subtype_proportions.json").read_text())
+    eligible_subtypes = [row for row in subtype_source["classes"] if row["target_eligible"]]
+    detailed_priors = {
+        "level": "detailed",
+        "class_column": "cancer_type_detailed",
+        "total_samples": sum(int(row["sample_count"]) for row in eligible_subtypes),
+        "descriptive_only": True,
+        "classes": [
+            {
+                "class_name": row["class_name"],
+                "sample_count": int(row["sample_count"]),
+                "prior_probability": float(row["within_parent_proportion"]),
+                "parent_tissue": row["parent_tissue"],
+            }
+            for row in eligible_subtypes
+        ],
+    }
+    write_json(output_dir / "priors_detailed.json", detailed_priors)
+
+    tumor_mapping = json.loads((profile_source / "tumor_mapping.json").read_text())
+    write_json(output_dir / "tumor_mapping.json", tumor_mapping)
+
+    feature_ids = [str(value) for value in feature_names]
+    profile_catalog = json.loads((profile_source / "event_catalog.json").read_text())
+    mutation_genes = sorted({
+        feature.split("|")[1] for feature in profile_catalog
+        if feature.startswith("MUT_GENE|")
+    })
+    cna_genes = sorted({
+        feature.split("|")[1] for feature in profile_catalog
+        if feature.startswith("CNA|")
+    })
+    require(len(mutation_genes) == len(cna_genes) == 278,
+            "Profile source does not contain the fixed 278-gene shared core")
+    sv_anchors = [feature.split("|")[1] for feature in feature_ids if feature.startswith("SV|")]
+    event_catalog = {
+        "model": "BALL",
+        "shared_gene_set_size": len(set(mutation_genes) | set(cna_genes)),
+        "mutation_genes": mutation_genes,
+        "cna_genes": cna_genes,
+        "sv_anchors": sv_anchors,
+        "supported_cna_states": ["Amplification", "DeepDeletion"],
+        "model_feature_counts": {
+            "total": len(feature_ids),
+            "pairs": sum(feature.startswith("PAIR|") for feature in feature_ids),
+            "sv_anchor_singles": len(sv_anchors),
+        },
+        "profile_rows": {"tumor": broad.height, "within_parent_subtype": subtype.height},
+    }
+    write_json(output_dir / "event_catalog.json", event_catalog)
+
+    calibration = json.loads((model_report / "deployment_calibration.json").read_text())
+    calibration = next(iter(calibration.values()))
+    heldout = json.loads((model_report / "heldout_summary.json").read_text())
+    diagnostics = json.loads((model_report / "fit_diagnostics.json").read_text())
+    manifest = {
+        "model_version": "BALL-20260921",
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "reader_facing_model_name": "BALL",
+        "model_source_run": MODEL_RUN,
+        "profile_source_run": PROFILE_RUN,
+        "source_hashes": {
+            "final_model_npz": EXPECTED_MODEL_SHA256,
+            "profile_manifest_json": EXPECTED_PROFILE_MANIFEST_SHA256,
+        },
+        "public_artifact": {
+            "ball_model_sha256": file_sha256(public_model),
+            "storage_dtype": "float32",
+            "source_dtype": "float64",
+            "maximum_absolute_coefficient_rounding_error": max_abs_error,
+        },
+        "model": {
+            "classes": len(classes),
+            "training_patients": int(class_counts.sum()),
+            "features": len(feature_ids),
+            "pairs": sum(feature.startswith("PAIR|") for feature in feature_ids),
+            "sv_anchor_singles": len(sv_anchors),
+            "posterior_draws": int(draws32.shape[0]),
+            "inference": diagnostics["posterior_approximation"],
+        },
+        "calibration": {
+            "temperature": float(calibration["temperature"]),
+            "probability_threshold": float(calibration["probability_threshold"]),
+        },
+        "heldout_internal_test": heldout["metrics"],
+        "profiles": {
+            "shared_gene_set": 278,
+            "development_patients": 70675,
+            "tumor_rows": broad.height,
+            "subtype_rows": subtype.height,
+            "subtype_classifier_enabled": False,
+        },
+        "research_use_only": True,
+    }
+    write_json(output_dir / "build_manifest.json", manifest)
     return manifest
 
 
 def parse_args() -> argparse.Namespace:
-    """Parse CLI arguments."""
-    parser = argparse.ArgumentParser(description="Build webapp lookup indices")
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=Path("webapp/data"),
-        help="Directory for generated artifacts",
-    )
-    parser.add_argument(
-        "--root",
-        type=Path,
-        default=Path(__file__).resolve().parents[2],
-        help="Project root path",
-    )
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path,
+                        default=Path(__file__).resolve().parents[1] / "data")
+    parser.add_argument("--analysis-root", type=Path,
+                        default=Path("/Volumes/Vault/Projects/allele_enrichment/codex_0.2"))
     return parser.parse_args()
 
 
-def main() -> None:
-    """CLI entrypoint."""
-    args = parse_args()
-    manifest = build_indices(output_dir=args.output_dir, root=args.root)
-    print("Build complete")
-    print(json.dumps(manifest["rows"], indent=2))
-
-
 if __name__ == "__main__":
-    main()
+    args = parse_args()
+    result = build(args.output_dir.resolve(), args.analysis_root.resolve())
+    print(json.dumps(result, indent=2))

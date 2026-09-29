@@ -74,7 +74,7 @@ def create_app(
     app = FastAPI(
         title="GENIE Tumor Likelihood Tool",
         version="0.1.0",
-        summary="Bayesian tumor-type likelihood ranking from mutation/CNA evidence.",
+        summary="BALL tumor-type likelihood ranking from positive molecular evidence.",
         lifespan=lifespan,
     )
 
@@ -292,7 +292,7 @@ def create_app(
 
     @app.post("/api/v1/predict", response_model=PredictResponse)
     async def predict(payload: PredictRequest) -> PredictResponse:
-        """Score mutation/CNA evidence against detailed and tumor-level classes."""
+        """Score positive molecular evidence with BALL at the broad-tumor level."""
         loaded_model = get_model()
 
         try:

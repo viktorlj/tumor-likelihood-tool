@@ -11,7 +11,7 @@ HTML_ROUTES = ["/", "/tumor-profile", "/gene-profile", "/tutorial"]
 GENIE_HOMEPAGE_URL = "https://genie.synapse.org/"
 GENIE_MANUSCRIPT_DOI = "https://doi.org/10.1158/2159-8290.CD-17-0151"
 GENIE_LOGO_SRC = "/static/genie-logo.jpeg"
-DISCLAIMER_TEXT = "For research use and clinical decision support only"
+DISCLAIMER_TEXT = "For research use only"
 
 
 @pytest.fixture()

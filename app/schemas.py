@@ -26,7 +26,17 @@ class CnaInput(BaseModel):
     cna_state: str = Field(..., min_length=1, description="Amplification or DeepDeletion")
 
 
-AlterationInput = Annotated[MutationInput | CnaInput, Field(discriminator="kind")]
+class StructuralVariantInput(BaseModel):
+    """Positive structural-variant anchor provided by the user."""
+
+    kind: Literal["sv"] = "sv"
+    gene: str = Field(..., min_length=1, description="One of BALL's 12 SV anchor genes")
+
+
+AlterationInput = Annotated[
+    MutationInput | CnaInput | StructuralVariantInput,
+    Field(discriminator="kind"),
+]
 
 
 class PredictOptions(BaseModel):
@@ -103,6 +113,7 @@ class MetaResponse(BaseModel):
     priors: dict[str, dict[str, int]]
     settings: dict[str, float | int | bool]
     supported_cna_states: list[str]
+    supported_sv_anchors: list[str]
 
 
 # --- Profile browsing views ---

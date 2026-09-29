@@ -23,8 +23,8 @@
         <p class="mp-eyebrow">Enrichment Browser</p>
         <h1>Tumor-Type Profile</h1>
         <p class="mp-subtitle">
-          Select a tumor type to explore its most enriched somatic mutations and
-          copy number alterations from AACR GENIE.
+          Select a tumor type to explore shared-core mutation and copy-number frequencies
+          from the 70,675-patient development partition.
         </p>
       </section>
 
@@ -34,7 +34,7 @@
             <label for="level-select">Level</label>
             <select id="level-select">
               <option value="tumor" selected>Tumor Type (23)</option>
-              <option value="detailed">Detailed Cancer Type (202)</option>
+              <option value="detailed">Within-Parent Subtype ({{ detailed_types | length }})</option>
             </select>
           </div>
 

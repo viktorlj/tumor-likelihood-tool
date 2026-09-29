@@ -7,6 +7,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 
 
@@ -47,10 +48,28 @@ class ModelArtifacts:
     """In-memory model object shared by API handlers."""
 
     model_version: str
+    ball: "BallArtifacts"
     levels: dict[str, LevelArtifacts]
     tumor_to_detailed: dict[str, list[str]]
     evidence_tumor_path: Path | None = None
     evidence_detailed_path: Path | None = None
+
+
+@dataclass(frozen=True)
+class BallArtifacts:
+    """Frozen BALL posterior draws and feature vocabulary used for inference."""
+
+    classes: tuple[str, ...]
+    priors: np.ndarray
+    class_counts: np.ndarray
+    mean: np.ndarray
+    draws: np.ndarray
+    feature_names: tuple[str, ...]
+    feature_to_index: dict[str, int]
+    casefold_feature_lookup: dict[str, str]
+    pair_requirements: dict[int, tuple[str, str]]
+    temperature: float
+    probability_threshold: float
 
 
 def _load_prior_file(path: Path) -> LevelArtifacts:
@@ -146,6 +165,7 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
     evidence_detailed_path = data_dir / "evidence_detailed.parquet"
     evidence_tumor_path = data_dir / "evidence_tumor.parquet"
     tumor_mapping_path = data_dir / "tumor_mapping.json"
+    ball_model_path = data_dir / "ball_model.npz"
 
     required = [
         manifest_path,
@@ -154,6 +174,7 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
         evidence_detailed_path,
         evidence_tumor_path,
         tumor_mapping_path,
+        ball_model_path,
     ]
     missing = [str(path) for path in required if not path.exists()]
     if missing:
@@ -167,6 +188,51 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
 
     detailed_level = _load_prior_file(prior_detailed_path)
     tumor_level = _load_prior_file(prior_tumor_path)
+
+    with np.load(ball_model_path) as payload:
+        classes = tuple(str(value) for value in payload["classes"])
+        priors = np.asarray(payload["priors"], dtype=np.float64)
+        class_counts = np.asarray(payload["class_counts"], dtype=np.int64)
+        mean = np.asarray(payload["mean"], dtype=np.float32)
+        draws = np.asarray(payload["draws"], dtype=np.float32)
+        feature_names = tuple(str(value) for value in payload["feature_names"])
+
+    if classes != tuple(tumor_level.classes):
+        raise ValueError("BALL class order does not match the tumor profile priors")
+    expected_shape = (len(classes), len(feature_names) + 1)
+    if mean.shape != expected_shape or draws.ndim != 3 or draws.shape[1:] != expected_shape:
+        raise ValueError("Invalid BALL coefficient array shape")
+    if not np.isfinite(draws).all() or not np.isfinite(mean).all():
+        raise ValueError("BALL coefficient arrays contain non-finite values")
+    if priors.shape != (len(classes),) or not np.isclose(priors.sum(), 1.0):
+        raise ValueError("Invalid BALL class priors")
+
+    feature_to_index = {name: index for index, name in enumerate(feature_names)}
+    if len(feature_to_index) != len(feature_names):
+        raise ValueError("Duplicate BALL feature identity")
+    pair_requirements: dict[int, tuple[str, str]] = {}
+    for index, name in enumerate(feature_names):
+        if not name.startswith("PAIR|"):
+            continue
+        constituents = name.removeprefix("PAIR|").split("&")
+        if len(constituents) != 2:
+            raise ValueError(f"Invalid BALL pair identity: {name}")
+        pair_requirements[index] = (constituents[0], constituents[1])
+
+    calibration = manifest.get("calibration", {})
+    ball = BallArtifacts(
+        classes=classes,
+        priors=priors,
+        class_counts=class_counts,
+        mean=mean,
+        draws=draws,
+        feature_names=feature_names,
+        feature_to_index=feature_to_index,
+        casefold_feature_lookup={name.casefold(): name for name in feature_names},
+        pair_requirements=pair_requirements,
+        temperature=float(calibration.get("temperature", 1.0)),
+        probability_threshold=float(calibration.get("probability_threshold", 0.5)),
+    )
 
     evidence_detailed_df = pl.read_parquet(evidence_detailed_path)
     evidence_tumor_df = pl.read_parquet(evidence_tumor_path)
@@ -193,6 +259,7 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
 
     return ModelArtifacts(
         model_version=str(manifest.get("model_version", "unknown")),
+        ball=ball,
         levels={
             "detailed": detailed_level,
             "tumor": tumor_level,

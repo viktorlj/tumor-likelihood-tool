@@ -216,11 +216,11 @@
               <div class="label">Example</div>
               <div class="example-row">
                 <span class="name">Lung</span>
-                <span class="val">Prior 15.13%</span>
+                <span class="val">Prior 15.76%</span>
               </div>
               <div class="example-row">
                 <span class="name">Thyroid</span>
-                <span class="val">Prior 1.46%</span>
+                <span class="val">Prior 1.40%</span>
               </div>
               <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
                 Lung cancer is more common in GENIE, so it starts with a higher prior.
@@ -232,26 +232,26 @@
             <span class="concept-tag tag-stat">Statistic</span>
             <h3 class="concept-title">Posterior Probability</h3>
             <p class="concept-desc">
-              The updated probability of a tumor type <em>after</em> incorporating your
-              mutation and CNA evidence. This is the main result &mdash; tumor types are
-              ranked by posterior, shown as the bold percentage on each card.
+              BALL's posterior-predictive probability after incorporating the submitted
+              positive mutation, CNA, structural-variant, and qualifying pair features.
+              Tumor types are ranked by this value, shown as the bold percentage on each card.
             </p>
             <div class="concept-example">
-              <div class="label">Example &mdash; BRAF V600E entered</div>
+              <div class="label">Interpretation</div>
               <div class="example-row">
-                <span class="name">Skin &amp; Melanoma</span>
-                <span class="val">46.48%</span>
+                <span class="name">Higher value</span>
+                <span class="val">Stronger BALL ranking</span>
               </div>
               <div class="example-row">
-                <span class="name">Thyroid</span>
-                <span class="val">22.44%</span>
+                <span class="name">Below 50%</span>
+                <span class="val">Frozen abstention rule</span>
               </div>
               <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
-                Thyroid jumped from 1.46% prior to 22.44% posterior because BRAF V600E is strongly enriched there.
+                The probabilities sum to 100% across the 23 broad classes. They reflect the GENIE development population and are not clinical probabilities.
               </p>
             </div>
             <p class="concept-desc" style="margin-top: 10px; margin-bottom: 0;">
-              <span class="formula">posterior &prop; prior &times; evidence</span>
+              <span class="formula">mean prediction across 256 Laplace posterior draws</span>
             </p>
           </div>
 
@@ -259,29 +259,29 @@
             <span class="concept-tag tag-data">Evidence</span>
             <h3 class="concept-title">Fold Enrichment</h3>
             <p class="concept-desc">
-              How many times more (or fewer) an alteration occurs in a tumor type compared
-              to the overall dataset average. A value of <strong>5.7x</strong> means
-              the mutation is 5.7 times more frequent in that tumor type than expected.
+              How many times more (or fewer) an alteration occurs in one broad tumor type
+              than in all other development tumor types. These descriptive values explain
+              observed frequencies; they are not the fitted BALL coefficients.
             </p>
             <div class="concept-example">
-              <div class="label">BRAF V600E frequency by tumor type</div>
+              <div class="label">Illustrative frequency comparison</div>
               <div class="example-row">
                 <span class="name">Thyroid</span>
-                <span class="val">13.24x enriched</span>
+                <span class="val">Higher frequency</span>
               </div>
               <div style="margin-bottom: 6px;">
                 <div class="mini-bar-track"><div class="mini-bar-fill" style="width: 100%"></div></div>
               </div>
               <div class="example-row">
                 <span class="name">Skin &amp; Melanoma</span>
-                <span class="val">5.71x enriched</span>
+                <span class="val">Enriched</span>
               </div>
               <div style="margin-bottom: 6px;">
                 <div class="mini-bar-track"><div class="mini-bar-fill" style="width: 43%"></div></div>
               </div>
               <div class="example-row">
                 <span class="name">Lung</span>
-                <span class="val depleted">0.38x depleted</span>
+                <span class="val depleted">Depleted</span>
               </div>
               <div>
                 <div class="mini-bar-track"><div class="mini-bar-fill depleted" style="width: 3%"></div></div>
@@ -300,77 +300,75 @@
             <p class="concept-desc">
               The raw frequency displayed as
               <span class="formula">affected / total (percentage)</span>.
-              <strong>Affected</strong> is the number of samples with that alteration in the tumor type.
-              <strong>Total</strong> is the number of panel-covered samples in that tumor type.
+              <strong>Affected</strong> is the number of index patients with that alteration.
+              <strong>Total</strong> is the callable patient denominator for that feature.
             </p>
             <div class="concept-example">
-              <div class="label">BRAF V600E in Skin &amp; Melanoma</div>
+              <div class="label">Example display</div>
               <div class="example-row">
-                <span class="name">1,531 / 7,727</span>
-                <span class="val">19.8%</span>
+                <span class="name">affected / callable</span>
+                <span class="val">observed frequency</span>
               </div>
               <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
-                Of 7,727 melanoma samples whose panel covers BRAF, 1,531 carry V600E.
-                The denominator only counts samples whose sequencing panel covers the gene
-                (panel-aware analysis).
+                The profile tables use the fixed shared-gene analysis and patient-level index samples.
+                Missing measurements are never counted as observed negatives.
               </p>
             </div>
           </div>
 
           <div class="concept-card">
             <span class="concept-tag tag-stat">Statistic</span>
-            <h3 class="concept-title">Log Bayes Factor</h3>
+            <h3 class="concept-title">BALL Model Contribution</h3>
             <p class="concept-desc">
-              The natural logarithm of the Bayes factor &mdash; a measure of how strongly
-              one alteration shifts the probability toward (or away from) a tumor type.
-              This is the engine behind the posterior update.
+              BALL is a jointly fitted multinomial regression. Each selected single alteration
+              or pair has a class-specific coefficient, and predictions average softmax
+              probabilities across the frozen approximate posterior draws.
             </p>
             <div class="concept-example">
-              <div class="label">Interpretation scale</div>
+              <div class="label">Interpretation</div>
               <div class="example-row">
-                <span class="name">log BF &gt; 2</span>
-                <span class="val">Strong evidence for</span>
+                <span class="name">Positive coefficient</span>
+                <span class="val">Raises a class score</span>
               </div>
               <div class="example-row">
-                <span class="name">log BF &asymp; 0</span>
-                <span class="val" style="color: var(--ink-soft);">Uninformative</span>
+                <span class="name">Near zero</span>
+                <span class="val" style="color: var(--ink-soft);">Little fitted shift</span>
               </div>
               <div class="example-row">
-                <span class="name">log BF &lt; &minus;2</span>
-                <span class="val depleted">Strong evidence against</span>
+                <span class="name">Negative coefficient</span>
+                <span class="val depleted">Lowers a class score</span>
               </div>
               <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
-                Each evidence term contributes a weighted log BF. The sum of all weighted
-                log BFs plus the log prior gives the final log score.
+                Coefficients are learned jointly and should not be interpreted as independent
+                likelihood ratios or causal effects.
               </p>
             </div>
           </div>
 
           <div class="concept-card">
             <span class="concept-tag tag-data">Evidence</span>
-            <h3 class="concept-title">Evidence Types &amp; Weights</h3>
+            <h3 class="concept-title">BALL Inputs</h3>
             <p class="concept-desc">
-              Each alteration you enter generates one or more evidence terms. Different
-              types carry different default weights reflecting their discriminatory power.
+              Submitted positive events activate selected single-alteration features and any
+              selected mutation&ndash;mutation, mutation&ndash;CNA, or CNA&ndash;CNA pair whose two constituents are present.
             </p>
             <div class="concept-example">
-              <div class="label">Default weights</div>
+              <div class="label">Feature families</div>
               <div class="example-row">
                 <span class="name">Allele-level mutation <span style="color: var(--ink-soft); font-weight: 400;">(e.g. BRAF V600E)</span></span>
-                <span class="val">1.2x</span>
+                <span class="val">Selected singles</span>
               </div>
               <div class="example-row">
                 <span class="name">Copy number alteration <span style="color: var(--ink-soft); font-weight: 400;">(e.g. ERBB2 amp)</span></span>
-                <span class="val">0.5x</span>
+                <span class="val">Selected singles</span>
               </div>
               <div class="example-row">
-                <span class="name">Gene-level mutation <span style="color: var(--ink-soft); font-weight: 400;">(fallback if allele not found)</span></span>
-                <span class="val">0.1x</span>
+                <span class="name">Positive structural variant <span style="color: var(--ink-soft); font-weight: 400;">(12 prespecified anchors)</span></span>
+                <span class="val">Selected singles</span>
               </div>
               <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
-                Allele-specific mutations are the most informative, so they receive the
-                highest weight. If a specific protein change isn't in the database, the
-                tool falls back to gene-level evidence at a lower weight.
+                There are no hand-set evidence weights. Omitted measurements and structural-variant
+                absence are not encoded as observed negative evidence; no SV-containing pair is used.
               </p>
             </div>
           </div>
@@ -380,18 +378,15 @@
             <h3 class="concept-title">Drill-Down into Subtypes</h3>
             <p class="concept-desc">
               Each result card represents a broad tumor group (e.g. LUNG). Click on it to
-              expand and see the detailed cancer subtypes within that group (e.g. Lung
-              Adenocarcinoma, Lung Squamous Cell Carcinoma), along with subtype-specific
-              alteration frequencies.
+              open guidance for the eligible within-parent subtype descriptions available
+              on the Tumor-Type Profile and Gene Profile pages.
             </p>
             <div class="concept-example">
               <div class="label">How it works</div>
               <p style="margin: 0; font-size: 0.82rem; color: var(--ink-soft); line-height: 1.5;">
-                The broad tumor type ranking uses enrichment statistics computed across
-                23 major groups. When you expand a card, you see the CANCER_TYPE_DETAILED
-                subtypes within that group, ranked by their own posterior probability.
-                This lets you distinguish, for example, whether a lung sample is more
-                likely adenocarcinoma or squamous cell.
+                BALL predicts only the 23 broad tumor groups. Subtype prediction is disabled.
+                The profile pages show observed within-parent frequencies for eligible labels;
+                those descriptive tables are not subtype probabilities or a classifier.
               </p>
             </div>
           </div>
@@ -420,9 +415,8 @@
               depletion (&lt;1x). The label shows the fold enrichment and the raw count.
             </li>
             <li>
-              <strong>Click the card</strong> to expand detailed subtypes. Each subtype
-              shows its own posterior and per-alteration frequencies, letting you narrow
-              down the specific cancer type.
+              <strong>Click the card</strong> for subtype guidance. Use the profile pages
+              for descriptive frequencies; the result card does not generate subtype predictions.
             </li>
           </ol>
         </div>

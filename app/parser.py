@@ -5,9 +5,10 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .schemas import CnaInput, MutationInput
+from .schemas import CnaInput, MutationInput, StructuralVariantInput
 
-PROTEIN_PATTERN = re.compile(r"^(?:P\.)?([A-Z\*])([0-9]+)([A-Z\*])$")
+SIMPLE_PROTEIN_PATTERN = re.compile(r"^(?:P\.)?([A-Z\*])([0-9]+)([A-Z\*])$", re.I)
+PROTEIN_PATTERN = re.compile(r"^(?:P\.)?[A-Z0-9_.*=+?\-]+$", re.I)
 
 CNA_ALIASES = {
     "AMPLIFICATION": "Amplification",
@@ -50,19 +51,24 @@ def normalize_gene(gene: str) -> str:
 
 
 def normalize_protein(protein: str) -> str:
-    """Normalize protein notation to canonical HGVS short form (e.g., p.V600E)."""
-    token = protein.strip().upper().replace(" ", "")
+    """Normalize a short protein annotation while retaining indel/frameshift syntax."""
+    token = protein.strip().replace(" ", "")
     if not token:
         raise ValueError("Protein notation is empty")
 
-    match = PROTEIN_PATTERN.match(token)
-    if not match:
-        raise ValueError(
-            "Invalid protein notation. Expected HGVS short format like p.V600E"
-        )
+    simple = SIMPLE_PROTEIN_PATTERN.fullmatch(token)
+    if simple:
+        ref, position, alt = simple.groups()
+        return f"p.{ref.upper()}{position}{alt.upper()}"
 
-    ref, position, alt = match.groups()
-    return f"p.{ref}{position}{alt}"
+    if not PROTEIN_PATTERN.fullmatch(token) or not any(char.isdigit() for char in token):
+        raise ValueError(
+            "Invalid protein notation. Expected a short protein annotation such as "
+            "p.V600E or p.E746_A750del"
+        )
+    if token[:2].lower() == "p.":
+        return f"p.{token[2:]}"
+    return f"p.{token}"
 
 
 def protein_to_key(protein: str) -> str:
@@ -106,3 +112,8 @@ def normalize_cna_input(item: CnaInput) -> NormalizedAlteration:
         gene=normalize_gene(item.gene),
         cna_state=normalize_cna_state(item.cna_state),
     )
+
+
+def normalize_sv_input(item: StructuralVariantInput) -> NormalizedAlteration:
+    """Normalize a positive structural-variant anchor."""
+    return NormalizedAlteration(kind="sv", gene=normalize_gene(item.gene))

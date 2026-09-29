@@ -1,22 +1,55 @@
 {
-  "model_version": "genie-webapp-20260319T083738Z",
-  "generated_at_utc": "2026-03-19T08:37:38.568150+00:00",
-  "sources": {
-    "clinical": "/Volumes/Vault/Projects/allele_enrichment/claude/results/selection_output/clinical_samples_grouped.csv",
-    "mut_allele_detailed": "/Volumes/Vault/Projects/allele_enrichment/claude/results/mutation_enrichment/by_cancer_type_detailed/allele_enrichment_all.csv",
-    "mut_gene_detailed": "/Volumes/Vault/Projects/allele_enrichment/claude/results/mutation_enrichment/by_cancer_type_detailed/gene_enrichment_all.csv",
-    "cna_detailed": "/Volumes/Vault/Projects/allele_enrichment/claude/results/cna_enrichment/by_cancer_type_detailed/cna_enrichment_all.csv",
-    "mut_allele_tumor": "/Volumes/Vault/Projects/allele_enrichment/claude/results/mutation_enrichment/by_tumor_type/allele_enrichment_all.csv",
-    "mut_gene_tumor": "/Volumes/Vault/Projects/allele_enrichment/claude/results/mutation_enrichment/by_tumor_type/gene_enrichment_all.csv",
-    "cna_tumor": "/Volumes/Vault/Projects/allele_enrichment/claude/results/cna_enrichment/by_tumor_type/cna_enrichment_all.csv",
-    "pair_mut_mut_tumor": "/Volumes/Vault/Projects/allele_enrichment/claude/results/genepair_enrichment/by_tumor_type/genepair_mut_mut_all.csv",
-    "pair_mut_amp_tumor": "/Volumes/Vault/Projects/allele_enrichment/claude/results/genepair_enrichment/by_tumor_type/genepair_mut_amp_all.csv",
-    "pair_mut_del_tumor": "/Volumes/Vault/Projects/allele_enrichment/claude/results/genepair_enrichment/by_tumor_type/genepair_mut_del_all.csv"
+  "calibration": {
+    "probability_threshold": 0.5,
+    "temperature": 1.0
   },
-  "rows": {
-    "evidence_detailed": 354208,
-    "evidence_tumor": 416160,
-    "priors_detailed_classes": 813,
-    "priors_tumor_classes": 23
+  "generated_at_utc": "2026-09-29T14:24:06.558482+00:00",
+  "heldout_internal_test": {
+    "accepted_patients": 4681,
+    "balanced_accuracy": 0.5327101774760837,
+    "balanced_accuracy_all_frozen_classes": 0.5327101774760837,
+    "coverage": 0.5960779320005094,
+    "ece": 0.04821323437067621,
+    "log_loss": 1.1678627061794837,
+    "macro_f1": 0.556370394424809,
+    "macro_f1_all_frozen_classes": 0.556370394424809,
+    "multiclass_brier": 0.451852334917895,
+    "no_evidence_patients": 387,
+    "patients": 7853,
+    "represented_classes": 23,
+    "selective_accuracy": 0.8718222602008118,
+    "top1_accuracy": 0.6565643703043423,
+    "top3_accuracy": 0.8240162995033745
+  },
+  "model": {
+    "classes": 23,
+    "features": 3558,
+    "inference": "diagonal_observed_information_Laplace",
+    "pairs": 3031,
+    "posterior_draws": 256,
+    "sv_anchor_singles": 12,
+    "training_patients": 70675
+  },
+  "model_source_run": "shared_core_sv_current_pairs_retro_heldout_20260921_b",
+  "model_version": "BALL-20260921",
+  "profile_source_run": "shared_core_web_profiles_20260910_a",
+  "profiles": {
+    "development_patients": 70675,
+    "shared_gene_set": 278,
+    "subtype_classifier_enabled": false,
+    "subtype_rows": 111180,
+    "tumor_rows": 94162
+  },
+  "public_artifact": {
+    "ball_model_sha256": "14fdb4187c8e2566d122c00ef89ced5cc945eaed90227b1b71380a5ad8e6517e",
+    "maximum_absolute_coefficient_rounding_error": 2.3834590567872738e-07,
+    "source_dtype": "float64",
+    "storage_dtype": "float32"
+  },
+  "reader_facing_model_name": "BALL",
+  "research_use_only": true,
+  "source_hashes": {
+    "final_model_npz": "98f114e7c6bc2be84660a827c66efc2616f21e63a346e8c27eb7be445af729bb",
+    "profile_manifest_json": "5cc528044ee1736ee677e52b7eb1d7ff96bccbf3868e6ad378ecbf4e9fa15a92"
   }
 }

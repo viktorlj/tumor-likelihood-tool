@@ -1,7 +1,9 @@
 const mutationRows = document.getElementById("mutation-rows");
 const cnaRows = document.getElementById("cna-rows");
+const svRows = document.getElementById("sv-rows");
 const mutationTemplate = document.getElementById("mutation-row-template");
 const cnaTemplate = document.getElementById("cna-row-template");
+const svTemplate = document.getElementById("sv-row-template");
 const form = document.getElementById("predict-form");
 const errorBox = document.getElementById("error-box");
 const notesBox = document.getElementById("notes");
@@ -25,6 +27,13 @@ function addCnaRow(defaults = { gene: "", cnaState: "Amplification" }) {
   row.querySelector(".cna-state").value = defaults.cnaState;
   row.querySelector(".remove-row").addEventListener("click", () => row.remove());
   cnaRows.appendChild(row);
+}
+
+function addSvRow(defaults = { gene: "" }) {
+  const row = svTemplate.content.firstElementChild.cloneNode(true);
+  row.querySelector(".sv-gene").value = defaults.gene;
+  row.querySelector(".remove-row").addEventListener("click", () => row.remove());
+  svRows.appendChild(row);
 }
 
 function parseResponseError(payload) {
@@ -82,8 +91,8 @@ function renderDetailPanel(tumorType) {
   if (matchedSubtypes.length === 0) {
     return `
       <div class="detail-panel">
-        <div class="mp-section-title">Detailed subtypes</div>
-        <div class="detail-no-evidence mp-soft">No subtype-level evidence for these aberrations.</div>
+        <div class="mp-section-title">Within-parent subtypes</div>
+        <div class="detail-no-evidence mp-soft">BALL does not produce subtype predictions. Use the Tumor-Type Profile page for descriptive within-parent alteration frequencies.</div>
       </div>
     `;
   }
@@ -144,7 +153,7 @@ function renderConfidence(confidence) {
     <div class="confidence-tier">${confidence.tier} Confidence</div>
     <div class="confidence-detail mp-mono">
       Top posterior: ${postPct}% &mdash;
-      Validated accuracy at this level: ${ppvPct}%
+      Held-out internal-test accuracy in this band: ${ppvPct}%
     </div>
     <div class="confidence-desc">${confidence.description}</div>
   `;
@@ -176,13 +185,13 @@ function renderRankings(target, rankings) {
         <span class="class-name">${item.class_name}</span>
         <span class="posterior">${posteriorPct}%</span>
       </div>
-      <div class="score-meta mp-soft">Prior ${priorPct}% | log score ${Number(item.log_score).toFixed(3)}</div>
+      <div class="score-meta mp-soft">Prior ${priorPct}% | log probability ${Number(item.log_score).toFixed(3)}</div>
       ${
         freqBarsHtml
           ? `<div class="mp-section-title" style="margin-top:10px">Aberration frequency in this type</div>${freqBarsHtml}`
           : ""
       }
-      <div class="expand-hint mp-soft">Click to see detailed subtypes</div>
+      <div class="expand-hint mp-soft">Click for subtype guidance</div>
     `;
 
     card.addEventListener("click", () => {
@@ -193,7 +202,7 @@ function renderRankings(target, rankings) {
         const dp = c.querySelector(".detail-panel");
         if (dp) dp.remove();
         const hint = c.querySelector(".expand-hint");
-        if (hint) hint.textContent = "Click to see detailed subtypes";
+        if (hint) hint.textContent = "Click for subtype guidance";
       });
 
       if (!isExpanded) {
@@ -230,8 +239,14 @@ function collectPayload() {
     alterations.push({ kind: "cna", gene, cna_state: cnaState });
   });
 
+  svRows.querySelectorAll(".sv-row").forEach((row) => {
+    const gene = row.querySelector(".sv-gene").value.trim();
+    if (!gene) return;
+    alterations.push({ kind: "sv", gene });
+  });
+
   if (alterations.length === 0) {
-    throw new Error("Add at least one mutation or CNA before running prediction.");
+    throw new Error("Add at least one mutation, CNA, or structural-variant anchor before running prediction.");
   }
 
   const returnTopK = Number(document.getElementById("top-k").value || 10);
@@ -291,6 +306,7 @@ async function runPrediction(event) {
 function bootstrap() {
   document.getElementById("add-mutation").addEventListener("click", () => addMutationRow());
   document.getElementById("add-cna").addEventListener("click", () => addCnaRow());
+  document.getElementById("add-sv").addEventListener("click", () => addSvRow());
   form.addEventListener("submit", runPrediction);
   addMutationRow({ gene: "BRAF", protein: "p.V600E" });
   addCnaRow({ gene: "CDKN2A", cnaState: "DeepDeletion" });

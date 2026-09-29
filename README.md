@@ -1,25 +1,25 @@
 # Tumor Likelihood Tool
 
-A Bayesian tumor-type likelihood ranking tool that predicts the most likely cancer type from somatic mutations and copy number alterations found in targeted panel sequencing.
+A research tumor-type likelihood ranking tool powered by BALL, a normal-prior Bayesian multinomial regression fitted to positive molecular evidence from targeted panel sequencing.
 
-Built on enrichment statistics from **226,813 samples** across **23 tumor types** in the [AACR GENIE](https://www.aacr.org/professionals/research/aacr-project-genie/) v18 dataset.
+BALL was trained on the **70,675-patient** development partition and ranks **23 broad tumor classes**. Its 3,558 inputs comprise selected mutation/CNA singles, exactly 12 positive-only structural-variant anchor singles, and mutation–mutation, mutation–CNA, and CNA–CNA pairs. The shared-core profile views use the same development partition and fixed 278-gene set.
 
 ## How It Works
 
 Enter mutations (e.g., `BRAF p.V600E`) and/or copy number alterations (e.g., `CDKN2A DeepDeletion`). The tool:
 
-1. Looks up pre-computed enrichment statistics for each alteration
-2. Combines evidence using a naive Bayes framework with empirical priors
-3. Returns ranked tumor types with posterior probabilities and supporting evidence
+1. Maps submitted positive events to the frozen BALL feature vocabulary
+2. Activates selected pair terms when both constituent events are present
+3. Averages class probabilities across 256 diagonal-Laplace posterior draws
+4. Returns ranked broad tumor classes with descriptive shared-core frequencies
 
-Results are shown at two levels:
-- **Tumor Type** (23 broad categories, e.g., "SKIN_AND_MELANOMA")
-- **Cancer Type Detailed** (200+ specific diagnoses, e.g., "Cutaneous Melanoma")
+BALL predicts only the 23 broad tumor classes. Eligible within-parent subtype pages are descriptive frequency views and do not produce subtype probabilities.
 
 ## Caveats
 
-1. **For research use and clinical decision support only.** Not a standalone diagnostic device. Outputs may be incomplete or incorrect and must be reviewed by qualified experts in the full clinical, laboratory, and histopathological context. The authors assume no responsibility for clinical decisions or other consequences of use.
-2. Tumor likelihoods depend on the submitted alterations, the panel content, and the representativeness of the AACR GENIE cohort; results should be interpreted together with morphology, immunophenotype, clinical history, and local assay validation.
+1. **For research use only.** Not for diagnosis, treatment selection, external validation, or clinical use.
+2. The 7,853-patient evaluation is a same-source held-out internal test set. BALL was evaluated without test-set tuning or recalibration; it is not prospective or external validation.
+3. Omitted measurements are not encoded as observed negative evidence. Structural variants are positive-only anchors, and no SV-containing pair is a model input.
 
 ## Quick Start
 
@@ -41,7 +41,8 @@ Then open http://localhost:8000.
 {
   "alterations": [
     {"kind": "mutation", "gene": "BRAF", "protein": "p.V600E"},
-    {"kind": "cna", "gene": "CDKN2A", "cna_state": "DeepDeletion"}
+    {"kind": "cna", "gene": "CDKN2A", "cna_state": "DeepDeletion"},
+    {"kind": "sv", "gene": "ALK"}
   ],
   "options": {"return_top_k": 10, "include_evidence": true}
 }
@@ -61,14 +62,15 @@ Pre-built data files in `data/` contain the enrichment evidence:
 
 | File | Description |
 |------|-------------|
-| `evidence_tumor.parquet` | Enrichment events at tumor-type level (incl. gene pairs) |
-| `evidence_detailed.parquet` | Enrichment events at detailed cancer type level |
-| `priors_tumor.json` | Empirical class priors (23 tumor types) |
-| `priors_detailed.json` | Empirical class priors (200+ detailed types) |
-| `event_catalog.json` | Supported genes, CNA states, example queries |
-| `tumor_mapping.json` | Tumor type to detailed subtype mapping |
+| `ball_model.npz` | Compact float32 deployment copy of the frozen BALL posterior draws |
+| `evidence_tumor.parquet` | Shared-core broad-tumor frequency and enrichment rows |
+| `evidence_detailed.parquet` | Descriptive within-parent subtype rows |
+| `priors_tumor.json` | Frozen Jeffreys-smoothed BALL class priors |
+| `priors_detailed.json` | Descriptive eligible-subtype proportions |
+| `event_catalog.json` | Supported shared-core and model feature inventory |
+| `tumor_mapping.json` | Broad tumor to eligible descriptive subtype mapping |
 
-These are generated from the enrichment analysis pipeline using `scripts/build_indices.py`.
+These are exported from hash-verified analysis artifacts using `scripts/build_indices.py`; raw GENIE data are never copied into this repository.
 
 ## Testing
 
@@ -109,7 +111,7 @@ gcloud run deploy tumor-likelihood-tool \
   --max-instances 3
 ```
 
-The app reads `$PORT` from the environment (set automatically by Cloud Run). 512 Mi memory is sufficient — the model artifacts are ~34 MB and load on first request.
+The app reads `$PORT` from the environment (set automatically by Cloud Run). The model is loaded lazily and evicted after an idle period.
 
 ## Citation
 

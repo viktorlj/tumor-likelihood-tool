@@ -1,122 +1,123 @@
 {
-  "level": "tumor",
-  "class_column": "TUMOR_TYPE",
-  "total_samples": 179565,
+  "class_column": "tumor_type",
   "classes": [
     {
-      "class_name": "LUNG",
-      "sample_count": 33040,
-      "prior_probability": 0.18400022276056024
-    },
-    {
-      "class_name": "COLORECTAL",
-      "sample_count": 20222,
-      "prior_probability": 0.1126166012307521
+      "class_name": "BLADDER",
+      "prior_probability": 0.038034136645611255,
+      "sample_count": 2688
     },
     {
       "class_name": "BREAST",
-      "sample_count": 17190,
-      "prior_probability": 0.09573135076434718
+      "prior_probability": 0.10642060365133371,
+      "sample_count": 7522
     },
     {
       "class_name": "CNS",
-      "sample_count": 17163,
-      "prior_probability": 0.09558098738618327
+      "prior_probability": 0.07222737014847248,
+      "sample_count": 5105
     },
     {
-      "class_name": "GYN",
-      "sample_count": 16421,
-      "prior_probability": 0.09144877899367918
-    },
-    {
-      "class_name": "PANCREATOBILIARY",
-      "sample_count": 12506,
-      "prior_probability": 0.06964608915991424
-    },
-    {
-      "class_name": "SOFT_TISSUE",
-      "sample_count": 9482,
-      "prior_probability": 0.05280539080555788
-    },
-    {
-      "class_name": "SKIN_AND_MELANOMA",
-      "sample_count": 9215,
-      "prior_probability": 0.051318464065937125
-    },
-    {
-      "class_name": "PROSTATE",
-      "sample_count": 8023,
-      "prior_probability": 0.04468019937070142
-    },
-    {
-      "class_name": "MBL",
-      "sample_count": 6653,
-      "prior_probability": 0.03705065018238521
+      "class_name": "COLORECTAL",
+      "prior_probability": 0.1253209594477022,
+      "sample_count": 8858
     },
     {
       "class_name": "ESOPHAGOGASTRIC",
-      "sample_count": 6413,
-      "prior_probability": 0.03571408682092835
-    },
-    {
-      "class_name": "BLADDER",
-      "sample_count": 5979,
-      "prior_probability": 0.03329713474229388
-    },
-    {
-      "class_name": "RENAL",
-      "sample_count": 3289,
-      "prior_probability": 0.018316487065964972
-    },
-    {
-      "class_name": "HEAD_NECK",
-      "sample_count": 3254,
-      "prior_probability": 0.018121571575752515
-    },
-    {
-      "class_name": "THYROID",
-      "sample_count": 2996,
-      "prior_probability": 0.016684765962186394
-    },
-    {
-      "class_name": "GIST",
-      "sample_count": 1938,
-      "prior_probability": 0.010792749143764097
-    },
-    {
-      "class_name": "MESOTHELIOMA",
-      "sample_count": 1170,
-      "prior_probability": 0.006515746387102164
-    },
-    {
-      "class_name": "NEUROBLASTOMA",
-      "sample_count": 1125,
-      "prior_probability": 0.006265140756829004
+      "prior_probability": 0.04366463186039767,
+      "sample_count": 3086
     },
     {
       "class_name": "GERM_CELL",
-      "sample_count": 1107,
-      "prior_probability": 0.006164898504719739
+      "prior_probability": 0.006981531126877127,
+      "sample_count": 493
+    },
+    {
+      "class_name": "GIST",
+      "prior_probability": 0.010603156189654319,
+      "sample_count": 749
+    },
+    {
+      "class_name": "GYN",
+      "prior_probability": 0.10715624624221032,
+      "sample_count": 7574
+    },
+    {
+      "class_name": "HEAD_NECK",
+      "prior_probability": 0.014521867683362452,
+      "sample_count": 1026
     },
     {
       "class_name": "HEPATO",
-      "sample_count": 1017,
-      "prior_probability": 0.005663687244173419
+      "prior_probability": 0.005411217134813578,
+      "sample_count": 382
+    },
+    {
+      "class_name": "LUNG",
+      "prior_probability": 0.15759020463596302,
+      "sample_count": 11139
+    },
+    {
+      "class_name": "MBL",
+      "prior_probability": 0.006316623400507876,
+      "sample_count": 446
+    },
+    {
+      "class_name": "MESOTHELIOMA",
+      "prior_probability": 0.008184023823502366,
+      "sample_count": 578
+    },
+    {
+      "class_name": "NEUROBLASTOMA",
+      "prior_probability": 0.0054253641077150515,
+      "sample_count": 383
+    },
+    {
+      "class_name": "PANCREATOBILIARY",
+      "prior_probability": 0.08546893678425159,
+      "sample_count": 6041
     },
     {
       "class_name": "PANET",
-      "sample_count": 796,
-      "prior_probability": 0.004432935148831899
+      "prior_probability": 0.005453658053517998,
+      "sample_count": 385
     },
     {
-      "class_name": "UVEAL_MEL",
-      "sample_count": 375,
-      "prior_probability": 0.0020883802522763343
+      "class_name": "PROSTATE",
+      "prior_probability": 0.05495391623577345,
+      "sample_count": 3884
+    },
+    {
+      "class_name": "RENAL",
+      "prior_probability": 0.018921576255720683,
+      "sample_count": 1337
     },
     {
       "class_name": "RETINOBLASTOMA",
-      "sample_count": 191,
-      "prior_probability": 0.001063681675159413
+      "prior_probability": 0.0017471511533319658,
+      "sample_count": 123
+    },
+    {
+      "class_name": "SKIN_AND_MELANOMA",
+      "prior_probability": 0.04503688823184059,
+      "sample_count": 3183
+    },
+    {
+      "class_name": "SOFT_TISSUE",
+      "prior_probability": 0.06513973672483431,
+      "sample_count": 4604
+    },
+    {
+      "class_name": "THYROID",
+      "prior_probability": 0.013955988767303517,
+      "sample_count": 986
+    },
+    {
+      "class_name": "UVEAL_MEL",
+      "prior_probability": 0.0014642116953024976,
+      "sample_count": 103
     }
-  ]
+  ],
+  "level": "tumor",
+  "prior_definition": "Jeffreys-smoothed development class frequencies frozen with BALL",
+  "total_samples": 70675
 }

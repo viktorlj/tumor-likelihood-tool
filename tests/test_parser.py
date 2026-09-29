@@ -18,6 +18,7 @@ def test_normalize_protein_variants() -> None:
     assert normalize_protein("p.v600e") == "p.V600E"
     assert normalize_protein("V600E") == "p.V600E"
     assert protein_to_key("p.v600e") == "V600E"
+    assert normalize_protein("p.E746_A750del") == "p.E746_A750del"
 
 
 def test_normalize_protein_invalid() -> None:

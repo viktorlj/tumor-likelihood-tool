@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -30,7 +31,7 @@ def synthetic_data_dir(tmp_path: Path) -> Path:
 
     detailed_rows = [
         {
-            "event_id": "MUT_ALLELE|BRAF|V600E",
+            "event_id": "MUT_ALLELE|BRAF|p.V600E",
             "event_label": "BRAF p.V600E",
             "evidence_type": "mutation_allele",
             "class_name": "A",
@@ -87,7 +88,7 @@ def synthetic_data_dir(tmp_path: Path) -> Path:
 
     tumor_rows = [
         {
-            "event_id": "MUT_ALLELE|BRAF|V600E",
+            "event_id": "MUT_ALLELE|BRAF|p.V600E",
             "event_label": "BRAF p.V600E",
             "evidence_type": "mutation_allele",
             "class_name": "T1",
@@ -141,7 +142,7 @@ def synthetic_data_dir(tmp_path: Path) -> Path:
             "gene2": None,
         },
         {
-            "event_id": "PAIR|MUT_DEL|BRAF|CDKN2A",
+            "event_id": "PAIR|MUT_GENE|BRAF&CNA|CDKN2A|DEL",
             "event_label": "BRAF mutation + CDKN2A deep-del",
             "evidence_type": "pair_mut_del",
             "class_name": "T2",
@@ -169,7 +170,31 @@ def synthetic_data_dir(tmp_path: Path) -> Path:
     (tmp_path / "priors_tumor.json").write_text(json.dumps(priors_tumor))
     (tmp_path / "tumor_mapping.json").write_text(json.dumps(tumor_mapping))
     (tmp_path / "build_manifest.json").write_text(
-        json.dumps({"model_version": "test-model"})
+        json.dumps({
+            "model_version": "test-model",
+            "calibration": {"temperature": 1.0, "probability_threshold": 0.5},
+        })
+    )
+
+    feature_names = np.asarray([
+        "MUT_GENE|BRAF",
+        "MUT_ALLELE|BRAF|p.V600E",
+        "CNA|CDKN2A|DEL",
+        "PAIR|MUT_GENE|BRAF&CNA|CDKN2A|DEL",
+        "SV|ALK",
+    ])
+    mean = np.asarray([
+        [0.0, 0.2, 2.0, -0.2, -1.0, 1.0],
+        [0.0, 0.8, -1.0, 1.5, 2.0, -1.0],
+    ], dtype=np.float32)
+    np.savez_compressed(
+        tmp_path / "ball_model.npz",
+        mean=mean,
+        draws=np.repeat(mean[None, :, :], 8, axis=0),
+        priors=np.asarray([0.6, 0.4]),
+        class_counts=np.asarray([60, 40]),
+        feature_names=feature_names,
+        classes=np.asarray(["T1", "T2"]),
     )
 
     pl.DataFrame(detailed_rows).write_parquet(tmp_path / "evidence_detailed.parquet")

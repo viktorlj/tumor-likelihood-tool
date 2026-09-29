@@ -14,9 +14,6 @@ VALID_SORT_OPTIONS = {"fold_enrichment", "frequency", "q_value"}
 
 SIG_Q_THRESHOLD = 0.05
 SIG_FE_THRESHOLD = 1.0
-MIN_GROUP_TOTAL = 100
-
-
 def query_tumor_profile(
     parquet_path: Path,
     tumor_type: str,
@@ -34,19 +31,19 @@ def query_tumor_profile(
         (pl.col("class_name") == tumor_type)
         & (pl.col("evidence_type") == evidence_type)
     )
-    if evidence_type in ("mutation_allele", "mutation_gene"):
-        base_filter = base_filter & (pl.col("group_total") >= MIN_GROUP_TOTAL)
-
     result = pl.scan_parquet(parquet_path).filter(base_filter).collect()
+
+    eligibility = (
+        pl.col("display_eligible").fill_null(False)
+        if "display_eligible" in result.columns
+        else ((pl.col("q_value") < SIG_Q_THRESHOLD) & (pl.col("fold_enrichment") > SIG_FE_THRESHOLD))
+    )
 
     result = result.with_columns(
         (pl.col("affected_count") / pl.col("group_total") * 100)
         .round(2)
         .alias("frequency_pct"),
-        (
-            (pl.col("q_value") < SIG_Q_THRESHOLD)
-            & (pl.col("fold_enrichment") > SIG_FE_THRESHOLD)
-        ).alias("is_significant"),
+        eligibility.alias("is_significant"),
     )
 
     total_significant = result.filter(pl.col("is_significant")).height
@@ -88,19 +85,19 @@ def query_gene_profile(
         (pl.col("gene") == gene)
         & (pl.col("evidence_type") == evidence_type)
     )
-    if evidence_type in ("mutation_allele", "mutation_gene"):
-        base_filter = base_filter & (pl.col("group_total") >= MIN_GROUP_TOTAL)
-
     result = pl.scan_parquet(parquet_path).filter(base_filter).collect()
+
+    eligibility = (
+        pl.col("display_eligible").fill_null(False)
+        if "display_eligible" in result.columns
+        else ((pl.col("q_value") < SIG_Q_THRESHOLD) & (pl.col("fold_enrichment") > SIG_FE_THRESHOLD))
+    )
 
     result = result.with_columns(
         (pl.col("affected_count") / pl.col("group_total") * 100)
         .round(2)
         .alias("frequency_pct"),
-        (
-            (pl.col("q_value") < SIG_Q_THRESHOLD)
-            & (pl.col("fold_enrichment") > SIG_FE_THRESHOLD)
-        ).alias("is_significant"),
+        eligibility.alias("is_significant"),
     )
 
     total_significant = result.filter(pl.col("is_significant")).height

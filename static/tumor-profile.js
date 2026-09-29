@@ -127,7 +127,7 @@
 
       if (evidenceType === "mutation_gene") {
         summaryEl.innerHTML = `Showing results for <strong>${esc(data.tumor_type)}</strong> ` +
-          `(${data.sample_count.toLocaleString()} samples, prior ${(data.prior_probability * 100).toFixed(1)}%)`;
+          `(${data.sample_count.toLocaleString()} development patients, reference proportion ${(data.prior_probability * 100).toFixed(1)}%)`;
       }
 
       renderTable(data, panel, evidenceType);
