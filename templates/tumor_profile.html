@@ -33,13 +33,13 @@
           <div class="control-group">
             <label for="level-select">Level</label>
             <select id="level-select">
-              <option value="tumor" selected>Tumor Type (23)</option>
-              <option value="detailed">Within-Parent Subtype ({{ detailed_types | length }})</option>
+              <option value="tumor" selected>Broad Tumor Type (23)</option>
+              <option value="detailed">Detailed Tumor Type ({{ detailed_types | length }})</option>
             </select>
           </div>
 
           <div class="control-group">
-            <label for="tumor-select">Tumor Type</label>
+            <label id="tumor-select-label" for="tumor-select">Broad Tumor Type</label>
             <select id="tumor-select">
               <option value="">-- Select --</option>
               {% for t in tumor_types %}
@@ -67,7 +67,7 @@
       </section>
 
       <script id="tumor-types-data" type="application/json">{{ tumor_types | tojson }}</script>
-      <script id="detailed-types-data" type="application/json">{{ detailed_types | tojson }}</script>
+      <script id="detailed-groups-data" type="application/json">{{ detailed_groups | tojson }}</script>
 
       <section id="results-section" class="mp-panel mp-animate-in" style="display: none;">
         <p id="profile-summary" class="profile-summary"></p>

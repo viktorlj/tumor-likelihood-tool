@@ -159,6 +159,9 @@ class TestPageRoutes:
         resp = client.get("/tumor-profile")
         assert resp.status_code == 200
         assert "Tumor-Type Profile" in resp.text
+        assert "Detailed Tumor Type" in resp.text
+        assert '"name": "BLADDER"' in resp.text
+        assert "Bladder Urothelial Carcinoma" in resp.text
         assert "mp-nav" in resp.text
 
     def test_gene_profile_page(self, client: TestClient) -> None:

@@ -5,13 +5,14 @@
 
   const levelSelect = document.getElementById("level-select");
   const tumorSelect = document.getElementById("tumor-select");
+  const tumorSelectLabel = document.getElementById("tumor-select-label");
   const sortSelect = document.getElementById("sort-select");
   const subthresholdToggle = document.getElementById("show-subthreshold");
   const resultsSection = document.getElementById("results-section");
   const summaryEl = document.getElementById("profile-summary");
 
   const tumorTypes = JSON.parse(document.getElementById("tumor-types-data").textContent);
-  const detailedTypes = JSON.parse(document.getElementById("detailed-types-data").textContent);
+  const detailedGroups = JSON.parse(document.getElementById("detailed-groups-data").textContent);
 
   let activeTab = "mutation_gene";
   const DEFAULT_SORT = "frequency";
@@ -45,14 +46,26 @@
   }
 
   function populateTypeDropdown() {
-    const types = levelSelect.value === "detailed" ? detailedTypes : tumorTypes;
     tumorSelect.innerHTML = '<option value="">-- Select --</option>';
-    types.forEach((t) => {
+    const appendOption = (parent, type) => {
       const opt = document.createElement("option");
-      opt.value = t.name;
-      opt.textContent = `${t.name} (n=${t.sample_count.toLocaleString()})`;
-      tumorSelect.appendChild(opt);
-    });
+      opt.value = type.name;
+      opt.textContent = `${type.name} (n=${type.sample_count.toLocaleString()})`;
+      parent.appendChild(opt);
+    };
+
+    if (levelSelect.value === "detailed") {
+      tumorSelectLabel.textContent = "Detailed Tumor Type";
+      detailedGroups.forEach((group) => {
+        const heading = document.createElement("optgroup");
+        heading.label = group.name;
+        group.types.forEach((type) => appendOption(heading, type));
+        tumorSelect.appendChild(heading);
+      });
+    } else {
+      tumorSelectLabel.textContent = "Broad Tumor Type";
+      tumorTypes.forEach((type) => appendOption(tumorSelect, type));
+    }
   }
 
   function onLevelChange() {

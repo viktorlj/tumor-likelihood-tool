@@ -137,6 +137,21 @@ def create_app(
         loaded_model = get_model()
         tumor_types = _class_list(loaded_model.artifacts.levels["tumor"])
         detailed_types = _class_list(loaded_model.artifacts.levels["detailed"])
+        detailed_by_name = {item["name"]: item for item in detailed_types}
+        detailed_groups = [
+            {
+                "name": broad_type,
+                "types": [
+                    detailed_by_name[name]
+                    for name in detailed_names
+                    if name in detailed_by_name
+                ],
+            }
+            for broad_type, detailed_names in sorted(
+                loaded_model.artifacts.tumor_to_detailed.items()
+            )
+        ]
+        detailed_groups = [group for group in detailed_groups if group["types"]]
         return templates.TemplateResponse(
             request=request,
             name="tumor_profile.html",
@@ -145,6 +160,7 @@ def create_app(
                 "active_page": "tumor-profile",
                 "tumor_types": tumor_types,
                 "detailed_types": detailed_types,
+                "detailed_groups": detailed_groups,
             },
         )
 
