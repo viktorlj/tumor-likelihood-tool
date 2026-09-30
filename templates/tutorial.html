@@ -12,7 +12,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/static/molpath.css?v=2" />
-    <link rel="stylesheet" href="/static/app.css?v=2" />
+    <link rel="stylesheet" href="/static/app.css?v=3" />
     <link rel="stylesheet" href="/static/profile.css?v=1" />
     <style>
       .tutorial-nav {
@@ -22,7 +22,7 @@
         margin-bottom: 6px;
       }
       .tutorial-nav a {
-        color: var(--accent);
+        color: var(--mp-accent);
         text-decoration: none;
         font-weight: 500;
         font-size: 0.9rem;
@@ -38,12 +38,12 @@
       }
 
       .concept-card {
-        border: 1px solid var(--border);
+        border: 1px solid var(--mp-border);
         border-radius: 10px;
         padding: 18px 20px;
-        background: #fff;
+        background: var(--mp-panel);
         position: relative;
-        animation: fade-up 400ms ease both;
+        animation: mp-fade-up 400ms ease both;
       }
       .concept-card:nth-child(2) { animation-delay: 40ms; }
       .concept-card:nth-child(3) { animation-delay: 80ms; }
@@ -51,10 +51,12 @@
       .concept-card:nth-child(5) { animation-delay: 160ms; }
       .concept-card:nth-child(6) { animation-delay: 200ms; }
       .concept-card:nth-child(7) { animation-delay: 240ms; }
+      .concept-card:nth-child(8) { animation-delay: 280ms; }
+      .concept-card:nth-child(9) { animation-delay: 320ms; }
 
       .concept-tag {
         display: inline-block;
-        font-family: var(--mono);
+        font-family: var(--mp-mono);
         font-size: 0.7rem;
         font-weight: 500;
         letter-spacing: 0.08em;
@@ -76,7 +78,7 @@
 
       .concept-desc {
         font-size: 0.88rem;
-        color: var(--ink-soft);
+        color: var(--mp-ink-soft);
         line-height: 1.55;
         margin: 0 0 12px;
       }
@@ -92,7 +94,7 @@
 
       .concept-example .label {
         font-weight: 600;
-        color: var(--ink);
+        color: var(--mp-ink);
         font-size: 0.74rem;
         text-transform: uppercase;
         letter-spacing: 0.06em;
@@ -103,13 +105,14 @@
         display: flex;
         justify-content: space-between;
         align-items: baseline;
+        flex-wrap: wrap;
         gap: 8px;
         padding: 3px 0;
       }
 
-      .example-row .name { color: var(--ink); font-weight: 500; }
-      .example-row .val  { font-family: var(--mono); color: var(--accent); font-weight: 500; font-size: 0.82rem; }
-      .example-row .val.depleted { color: var(--accent-2); }
+      .example-row .name { color: var(--mp-ink); font-weight: 500; }
+      .example-row .val  { font-family: var(--mp-mono); color: var(--mp-accent); font-weight: 500; font-size: 0.82rem; }
+      .example-row .val.depleted { color: var(--mp-accent-2); }
 
       .mini-bar-track {
         height: 5px;
@@ -121,14 +124,14 @@
       .mini-bar-fill {
         height: 100%;
         border-radius: 3px;
-        background: var(--accent);
+        background: var(--mp-accent);
       }
-      .mini-bar-fill.depleted { background: var(--accent-2); }
+      .mini-bar-fill.depleted { background: var(--mp-accent-2); }
 
       .formula {
-        font-family: var(--mono);
+        font-family: var(--mp-mono);
         font-size: 0.82rem;
-        color: var(--ink);
+        color: var(--mp-ink);
         background: #f0ede3;
         padding: 6px 10px;
         border-radius: 6px;
@@ -140,7 +143,7 @@
 
       .walkthrough {
         margin-top: 24px;
-        border-top: 2px solid var(--border);
+        border-top: 2px solid var(--mp-border);
         padding-top: 20px;
       }
 
@@ -162,7 +165,7 @@
         padding-left: 38px;
         margin-bottom: 16px;
         font-size: 0.88rem;
-        color: var(--ink-soft);
+        color: var(--mp-ink-soft);
         line-height: 1.55;
       }
 
@@ -174,7 +177,7 @@
         width: 26px;
         height: 26px;
         border-radius: 50%;
-        background: var(--accent);
+        background: var(--mp-accent);
         color: #fff;
         font-weight: 700;
         font-size: 0.78rem;
@@ -184,7 +187,11 @@
       }
 
       .walkthrough-steps li strong {
-        color: var(--ink);
+        color: var(--mp-ink);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .concept-card { animation: none; }
       }
     </style>
   </head>
@@ -196,21 +203,63 @@
         <p class="mp-eyebrow">Reference Guide</p>
         <h1>How to Read the Results</h1>
         <p class="mp-subtitle">
-          A brief guide to the statistical values displayed by the Tumor Likelihood Tool
-          and how to interpret them.
+          A guide to the current BALL model, the statistics shown by the Tumor Likelihood Tool,
+          and the boundary between prediction and descriptive evidence.
         </p>
+        {% if release.model_version %}
+        <p class="mp-soft" style="margin: 10px 0 0; font-size: 0.82rem;">
+          <strong>{{ release.model_version }}</strong>
+          {% if release.training_patients %} · {{ release.training_patients }} development patients{% endif %}
+          {% if release.model_features %} · {{ release.model_features }} selected input features{% endif %}
+          {% if release.model_pairs %} · {{ release.model_pairs }} pairs{% endif %}
+          {% if release.sv_anchor_singles %} · {{ release.sv_anchor_singles }} SV anchors{% endif %}
+        </p>
+        {% endif %}
       </section>
 
       <section class="mp-panel">
         <div class="concept-grid">
 
           <div class="concept-card">
+            <span class="concept-tag tag-ui">Current Release</span>
+            <h3 class="concept-title">BALL Model and Evaluation</h3>
+            <p class="concept-desc">
+              BALL ranks 23 broad tumor classes using selected mutation and CNA singles,
+              12 positive-only structural-variant anchors, and selected mutation&ndash;mutation,
+              mutation&ndash;CNA, and CNA&ndash;CNA pairs.
+            </p>
+            {% if release.heldout_patients %}
+            <div class="concept-example">
+              <div class="label">Held-out internal test set (n={{ release.heldout_patients }})</div>
+              <div class="example-row">
+                <span class="name">Top-1 / top-3 accuracy</span>
+                <span class="val">{{ release.heldout_top1 }} / {{ release.heldout_top3 }}</span>
+              </div>
+              <div class="example-row">
+                <span class="name">Multiclass log loss</span>
+                <span class="val">{{ release.heldout_log_loss }}</span>
+              </div>
+              <div class="example-row">
+                <span class="name">Accepted at the {{ release.probability_threshold }} rule</span>
+                <span class="val">{{ release.heldout_coverage }} coverage · {{ release.heldout_selective_accuracy }} accuracy</span>
+              </div>
+              <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--mp-ink-soft);">
+                The internal test set was excluded from feature discovery, fitting, calibration,
+                and threshold selection. No test-set tuning or recalibration was performed.
+                These are research results, not external, prospective, or clinical validation.
+              </p>
+            </div>
+            {% endif %}
+          </div>
+
+          <div class="concept-card">
             <span class="concept-tag tag-stat">Statistic</span>
             <h3 class="concept-title">Prior Probability</h3>
             <p class="concept-desc">
-              The baseline frequency of a tumor type in the GENIE dataset, <em>before</em>
-              any mutation or CNA evidence is considered. It reflects how common each cancer
-              type is among sequenced samples.
+              The broad tumor class prevalence in the frozen
+              {% if release.training_patients %}{{ release.training_patients }}-patient development set{% else %}development cohort{% endif %},
+              <em>before</em> any submitted molecular evidence is considered.
+              It reflects the class mix in that research cohort, not population prevalence.
             </p>
             <div class="concept-example">
               <div class="label">Example</div>
@@ -222,8 +271,8 @@
                 <span class="name">Thyroid</span>
                 <span class="val">Prior 1.40%</span>
               </div>
-              <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
-                Lung cancer is more common in GENIE, so it starts with a higher prior.
+              <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--mp-ink-soft);">
+                Lung is more frequent in the development set, so it starts with a higher prior.
               </p>
             </div>
           </div>
@@ -246,13 +295,34 @@
                 <span class="name">Below 50%</span>
                 <span class="val">Frozen abstention rule</span>
               </div>
-              <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
-                The probabilities sum to 100% across the 23 broad classes. They reflect the GENIE development population and are not clinical probabilities.
+              <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--mp-ink-soft);">
+                The values sum to 100% across the 23 broad classes. They are model outputs
+                anchored to the development cohort and are not clinical probabilities.
               </p>
             </div>
             <p class="concept-desc" style="margin-top: 10px; margin-bottom: 0;">
               <span class="formula">mean prediction across 256 Laplace posterior draws</span>
             </p>
+          </div>
+
+          <div class="concept-card">
+            <span class="concept-tag tag-stat">Statistic</span>
+            <h3 class="concept-title">Confidence Tier</h3>
+            <p class="concept-desc">
+              The tier is determined only by the highest BALL posterior-predictive value.
+              The accompanying accuracy is the observed accuracy for patients in the same
+              probability band in the held-out internal test set; it is not a patient-specific
+              probability of correctness.
+            </p>
+            <div class="concept-example">
+              <div class="label">Frozen probability bands</div>
+              {% for tier in release.confidence_tiers %}
+              <div class="example-row">
+                <span class="name">{{ tier.name }} · {{ tier.probability_range }}</span>
+                <span class="val">{{ tier.heldout_accuracy }} internal-test accuracy</span>
+              </div>
+              {% endfor %}
+            </div>
           </div>
 
           <div class="concept-card">
@@ -286,9 +356,9 @@
               <div>
                 <div class="mini-bar-track"><div class="mini-bar-fill depleted" style="width: 3%"></div></div>
               </div>
-              <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
-                Values &gt;1 are <strong style="color: var(--accent)">enriched</strong> (green bar).
-                Values &lt;1 are <strong style="color: var(--accent-2)">depleted</strong> (orange bar) &mdash;
+              <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--mp-ink-soft);">
+                Values &gt;1 are <strong style="color: var(--mp-accent)">enriched</strong> (green bar).
+                Values &lt;1 are <strong style="color: var(--mp-accent-2)">depleted</strong> (orange bar) &mdash;
                 the mutation occurs <em>less</em> than expected.
               </p>
             </div>
@@ -309,8 +379,9 @@
                 <span class="name">affected / callable</span>
                 <span class="val">observed frequency</span>
               </div>
-              <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
-                The profile tables use the fixed shared-gene analysis and patient-level index samples.
+              <p style="margin: 6px 0 0; font-size: 0.8rem; color: var(--mp-ink-soft);">
+                The profile tables use the fixed{% if release.shared_gene_set %} {{ release.shared_gene_set }}-gene{% else %} shared-gene{% endif %} analysis
+                and patient-level index samples.
                 Missing measurements are never counted as observed negatives.
               </p>
             </div>
@@ -332,13 +403,13 @@
               </div>
               <div class="example-row">
                 <span class="name">Near zero</span>
-                <span class="val" style="color: var(--ink-soft);">Little fitted shift</span>
+                <span class="val" style="color: var(--mp-ink-soft);">Little fitted shift</span>
               </div>
               <div class="example-row">
                 <span class="name">Negative coefficient</span>
                 <span class="val depleted">Lowers a class score</span>
               </div>
-              <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
+              <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--mp-ink-soft);">
                 Coefficients are learned jointly and should not be interpreted as independent
                 likelihood ratios or causal effects.
               </p>
@@ -355,18 +426,18 @@
             <div class="concept-example">
               <div class="label">Feature families</div>
               <div class="example-row">
-                <span class="name">Allele-level mutation <span style="color: var(--ink-soft); font-weight: 400;">(e.g. BRAF V600E)</span></span>
+                <span class="name">Allele-level mutation <span style="color: var(--mp-ink-soft); font-weight: 400;">(e.g. BRAF V600E)</span></span>
                 <span class="val">Selected singles</span>
               </div>
               <div class="example-row">
-                <span class="name">Copy number alteration <span style="color: var(--ink-soft); font-weight: 400;">(e.g. ERBB2 amp)</span></span>
+                <span class="name">Copy number alteration <span style="color: var(--mp-ink-soft); font-weight: 400;">(e.g. ERBB2 amp)</span></span>
                 <span class="val">Selected singles</span>
               </div>
               <div class="example-row">
-                <span class="name">Positive structural variant <span style="color: var(--ink-soft); font-weight: 400;">(12 prespecified anchors)</span></span>
+                <span class="name">Positive structural variant <span style="color: var(--mp-ink-soft); font-weight: 400;">(12 prespecified anchors)</span></span>
                 <span class="val">Selected singles</span>
               </div>
-              <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--ink-soft);">
+              <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--mp-ink-soft);">
                 There are no hand-set evidence weights. Omitted measurements and structural-variant
                 absence are not encoded as observed negative evidence; no SV-containing pair is used.
               </p>
@@ -383,11 +454,17 @@
             </p>
             <div class="concept-example">
               <div class="label">How it works</div>
-              <p style="margin: 0; font-size: 0.82rem; color: var(--ink-soft); line-height: 1.5;">
+              <p style="margin: 0; font-size: 0.82rem; color: var(--mp-ink-soft); line-height: 1.5;">
                 BALL predicts only the 23 broad tumor groups. Detailed tumor-type prediction
                 is disabled. The expanded rows show descriptive mutation/CNA single-event
-                counts, frequencies, fold enrichments and q-values—not subtype probabilities
-                or likelihoods. SV and combination frequencies are not available there.
+                counts, frequencies, fold enrichments and q-values—not detailed tumor-type
+                probabilities or likelihoods. SV and combination frequencies are not available there.
+              </p>
+              <p style="margin: 8px 0 0; font-size: 0.8rem; color: var(--mp-ink-soft); line-height: 1.5;">
+                A q-value is a multiple-testing-adjusted p-value that controls the false discovery
+                rate. The <strong>FDR-significant</strong> badge mirrors the validated display-eligibility
+                flag in the source profile table. Rows without the badge remain descriptive and are
+                shown so the submitted event can still be compared across detailed tumor types.
               </p>
             </div>
           </div>
@@ -402,18 +479,24 @@
           <ol class="walkthrough-steps">
             <li>
               <strong>Tumor type name</strong> and <strong>posterior percentage</strong>
-              appear at the top. This is the probability that the sample belongs to this
-              tumor type, given the alterations you entered.
+              appear at the top. This is BALL's posterior-predictive score for that broad
+              tumor class under the frozen development model, given the positive alterations entered.
             </li>
             <li>
               <strong>Prior</strong> shows the baseline prevalence. Compare it to the
-              posterior to see how much the evidence shifted the probability. A large jump
-              means strong evidence.
+              posterior to see how much the submitted molecular profile shifted the model's
+              ranking. A large upward shift means that the fitted model favors that class;
+              it is not independent proof of tumor origin.
             </li>
             <li>
               <strong>Frequency bars</strong> show each alteration's frequency in that
               tumor type. Green bars indicate enrichment (&gt;1x), orange bars indicate
               depletion (&lt;1x). The label shows the fold enrichment and the raw count.
+            </li>
+            <li>
+              <strong>Confidence</strong> places the top score in a frozen probability band
+              and reports the historical held-out internal-test accuracy for that band. It is
+              not patient-specific certainty or a clinical confidence statement.
             </li>
             <li>
               <strong>Click the card</strong> to compare the submitted mutation/CNA singles

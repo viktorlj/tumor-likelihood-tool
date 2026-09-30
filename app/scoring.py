@@ -311,8 +311,9 @@ class TumorLikelihoodModel:
             )
         notes.append("Omitted measurements were not encoded as observed negative evidence.")
         notes.append(
-            "BALL predicts 23 broad tumor classes; subtype pages provide descriptive "
-            "within-parent frequencies and do not produce subtype probabilities."
+            "BALL predicts 23 broad tumor classes; the Detailed Tumor Type drill-down "
+            "provides descriptive within-parent frequencies and does not produce detailed "
+            "tumor-type probabilities."
         )
 
         top_probability = float(probabilities[order[0]])

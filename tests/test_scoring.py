@@ -18,6 +18,8 @@ def test_allele_event_prefers_allele_level(synthetic_data_dir) -> None:
     assert tumor_top["class_name"] == "T1"
     assert tumor_top["posterior"] > 0.75
     assert response["results"]["detailed"]["rankings"] == []
+    assert any("Detailed Tumor Type drill-down" in note for note in response["notes"])
+    assert all("subtype pages" not in note for note in response["notes"])
 
 
 def test_gene_fallback_when_allele_missing(synthetic_data_dir) -> None:

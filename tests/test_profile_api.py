@@ -208,3 +208,11 @@ class TestPageRoutes:
         resp = client.get("/tutorial")
         assert resp.status_code == 200
         assert "mp-nav" in resp.text
+        assert "BALL-20260921" in resp.text
+        assert "3,558 selected input features" in resp.text
+        assert "Confidence Tier" in resp.text
+        assert "held-out internal test set" in resp.text
+        assert "FDR-significant" in resp.text
+        assert "not clinical probabilities" in resp.text
+        assert "/static/app.css?v=3" in resp.text
+        assert "var(--accent)" not in resp.text

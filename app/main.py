@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ctypes
 import gc
+import json
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -42,7 +43,7 @@ from .schemas import (
     TumorProfileResponse,
 )
 from .parser import normalize_cna_input, normalize_mutation_input, normalize_sv_input
-from .scoring import CNA_STATE_TOKEN, TumorLikelihoodModel
+from .scoring import CNA_STATE_TOKEN, CONFIDENCE_TIERS, TumorLikelihoodModel
 
 
 def create_app(
@@ -103,6 +104,72 @@ def create_app(
         app.state.last_model_access = time.monotonic()
         return app.state.model
 
+    def tutorial_context() -> dict[str, object]:
+        """Read current release metadata without loading the full BALL model."""
+        manifest_path = app.state.data_dir / "build_manifest.json"
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            manifest = {}
+
+        model_info = manifest.get("model", {})
+        profile_info = manifest.get("profiles", {})
+        heldout_info = manifest.get("heldout_internal_test", {})
+        calibration = manifest.get("calibration", {})
+
+        def format_count(value: object) -> str | None:
+            try:
+                return f"{int(value):,}"
+            except (TypeError, ValueError):
+                return None
+
+        def format_percent(value: object, digits: int = 2) -> str | None:
+            try:
+                return f"{100 * float(value):.{digits}f}%"
+            except (TypeError, ValueError):
+                return None
+
+        confidence_tiers = []
+        for lower, upper, name, accuracy, _description in CONFIDENCE_TIERS:
+            if upper > 1:
+                probability_range = f"{lower * 100:.0f}% or above"
+            elif lower == 0:
+                probability_range = f"below {upper * 100:.0f}%"
+            else:
+                probability_range = f"{lower * 100:.0f}% to below {upper * 100:.0f}%"
+            confidence_tiers.append(
+                {
+                    "name": name,
+                    "probability_range": probability_range,
+                    "heldout_accuracy": f"{accuracy * 100:.1f}%",
+                }
+            )
+
+        return {
+            "model_version": manifest.get("model_version"),
+            "model_features": format_count(model_info.get("features")),
+            "model_pairs": format_count(model_info.get("pairs")),
+            "sv_anchor_singles": format_count(model_info.get("sv_anchor_singles")),
+            "training_patients": format_count(model_info.get("training_patients")),
+            "shared_gene_set": format_count(profile_info.get("shared_gene_set")),
+            "probability_threshold": format_percent(
+                calibration.get("probability_threshold"), digits=0
+            ),
+            "heldout_patients": format_count(heldout_info.get("patients")),
+            "heldout_top1": format_percent(heldout_info.get("top1_accuracy")),
+            "heldout_top3": format_percent(heldout_info.get("top3_accuracy")),
+            "heldout_log_loss": (
+                f"{float(heldout_info['log_loss']):.4f}"
+                if heldout_info.get("log_loss") is not None
+                else None
+            ),
+            "heldout_coverage": format_percent(heldout_info.get("coverage")),
+            "heldout_selective_accuracy": format_percent(
+                heldout_info.get("selective_accuracy")
+            ),
+            "confidence_tiers": confidence_tiers,
+        }
+
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request) -> HTMLResponse:
         """Serve main web interface."""
@@ -118,7 +185,11 @@ def create_app(
         return templates.TemplateResponse(
             request=request,
             name="tutorial.html",
-            context={"title": "How to Read the Results", "active_page": "tutorial"},
+            context={
+                "title": "How to Read the Results",
+                "active_page": "tutorial",
+                "release": tutorial_context(),
+            },
         )
 
     def _level_info(model: TumorLikelihoodModel, level: str):

@@ -13,7 +13,7 @@ Enter mutations (e.g., `BRAF p.V600E`) and/or copy number alterations (e.g., `CD
 3. Averages class probabilities across 256 diagonal-Laplace posterior draws
 4. Returns ranked broad tumor classes with descriptive shared-core frequencies
 
-BALL predicts only the 23 broad tumor classes. Eligible within-parent subtype pages are descriptive frequency views and do not produce subtype probabilities.
+BALL predicts only the 23 broad tumor classes. Eligible Detailed Tumor Type views are descriptive and do not produce detailed tumor-type probabilities.
 
 ## Caveats
 
@@ -70,11 +70,11 @@ Pre-built data files in `data/` contain the enrichment evidence:
 |------|-------------|
 | `ball_model.npz` | Compact float32 deployment copy of the frozen BALL posterior draws |
 | `evidence_tumor.parquet` | Shared-core broad-tumor frequency and enrichment rows |
-| `evidence_detailed.parquet` | Descriptive within-parent subtype rows |
+| `evidence_detailed.parquet` | Descriptive Detailed Tumor Type rows |
 | `priors_tumor.json` | Frozen Jeffreys-smoothed BALL class priors |
-| `priors_detailed.json` | Descriptive eligible-subtype proportions |
+| `priors_detailed.json` | Descriptive eligible detailed-type proportions |
 | `event_catalog.json` | Supported shared-core and model feature inventory |
-| `tumor_mapping.json` | Broad tumor to eligible descriptive subtype mapping |
+| `tumor_mapping.json` | Broad tumor to eligible descriptive detailed-type mapping |
 
 These are exported from hash-verified analysis artifacts using `scripts/build_indices.py`; raw GENIE data are never copied into this repository.
 
