@@ -106,6 +106,42 @@ class PredictResponse(BaseModel):
     notes: list[str]
 
 
+class DetailedProfileRequest(BaseModel):
+    """Submitted positive alterations for a descriptive detailed-type drill-down."""
+
+    alterations: list[AlterationInput] = Field(..., min_length=1, max_length=100)
+
+
+class DetailedEvidenceItem(BaseModel):
+    """One submitted single alteration measured in a detailed tumor type."""
+
+    event_id: str
+    event_label: str
+    evidence_type: str
+    fold_enrichment: float
+    q_value: float
+    affected_count: int
+    group_total: int
+    frequency_pct: float
+    is_significant: bool
+
+
+class DetailedTumorTypeProfile(BaseModel):
+    """Descriptive evidence for one detailed tumor type."""
+
+    tumor_type: str
+    sample_count: int
+    evidence: list[DetailedEvidenceItem]
+
+
+class DetailedProfileResponse(BaseModel):
+    """Non-predictive detailed tumor-type evidence under one broad class."""
+
+    broad_tumor_type: str
+    profiles: list[DetailedTumorTypeProfile]
+    notes: list[str]
+
+
 class MetaResponse(BaseModel):
     """Metadata response payload."""
 

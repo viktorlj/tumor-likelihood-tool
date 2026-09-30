@@ -14,6 +14,68 @@ VALID_SORT_OPTIONS = {"fold_enrichment", "frequency", "q_value"}
 
 SIG_Q_THRESHOLD = 0.05
 SIG_FE_THRESHOLD = 1.0
+
+
+def query_detailed_event_profiles(
+    parquet_path: Path,
+    tumor_types: list[str],
+    event_ids: list[str],
+) -> list[dict]:
+    """Return descriptive detailed-type rows for requested single events.
+
+    The result includes sub-threshold rows because this drill-down reports
+    observed frequency and within-parent enrichment rather than selecting or
+    predicting a detailed tumor type.
+    """
+    if not tumor_types or not event_ids:
+        return []
+
+    result = (
+        pl.scan_parquet(parquet_path)
+        .filter(
+            pl.col("class_name").is_in(tumor_types)
+            & pl.col("event_id").is_in(event_ids)
+        )
+        .collect()
+    )
+    if result.is_empty():
+        return []
+
+    eligibility = (
+        pl.col("display_eligible").fill_null(False)
+        if "display_eligible" in result.columns
+        else ((pl.col("q_value") < SIG_Q_THRESHOLD) & (pl.col("fold_enrichment") > SIG_FE_THRESHOLD))
+    )
+    result = result.with_columns(
+        (pl.col("affected_count") / pl.col("group_total") * 100)
+        .round(2)
+        .alias("frequency_pct"),
+        eligibility.alias("is_significant"),
+    )
+
+    class_order = {name: index for index, name in enumerate(tumor_types)}
+    event_order = {name: index for index, name in enumerate(event_ids)}
+    rows = result.select(
+        "event_id",
+        "event_label",
+        "evidence_type",
+        "class_name",
+        "fold_enrichment",
+        "q_value",
+        "affected_count",
+        "group_total",
+        "frequency_pct",
+        "is_significant",
+    ).to_dicts()
+    rows.sort(
+        key=lambda row: (
+            class_order[str(row["class_name"])],
+            event_order[str(row["event_id"])],
+        )
+    )
+    return rows
+
+
 def query_tumor_profile(
     parquet_path: Path,
     tumor_type: str,

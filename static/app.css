@@ -53,7 +53,19 @@ h1 { font-size: var(--mp-fs-xl); margin: 8px 0; }
   gap: 12px;
 }
 
-.result-card { cursor: pointer; }
+.result-card.has-details { cursor: pointer; }
+
+.result-card.has-details:hover {
+  border-color: var(--mp-accent);
+  box-shadow: var(--mp-shadow-hover);
+}
+
+.result-card.has-details:focus-visible {
+  outline: 2px solid var(--mp-accent);
+  outline-offset: 2px;
+}
+
+.result-card.no-details { cursor: default; }
 
 .result-header { align-items: baseline; }
 .class-name { font-weight: 700; }
@@ -101,6 +113,17 @@ h1 { font-size: var(--mp-fs-xl); margin: 8px 0; }
   border-top: 1px solid var(--mp-border);
 }
 
+.detail-boundary {
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  color: var(--mp-info-ink);
+  background: var(--mp-info-bg);
+  border: 1px solid var(--mp-info-border);
+  border-radius: var(--mp-radius-sm);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
 .detail-subtype {
   padding: var(--mp-space-sm) 10px;
   margin-bottom: 6px;
@@ -110,8 +133,53 @@ h1 { font-size: var(--mp-fs-xl); margin: 8px 0; }
 }
 
 .detail-subtype-name { font-weight: 600; font-size: 0.88rem; }
-.detail-subtype-posterior { color: var(--mp-accent); font-weight: 600; font-size: 0.86rem; }
-.detail-subtype-meta { font-size: 0.78rem; margin-top: 2px; }
+.detail-subtype-meta { color: var(--mp-ink-soft); font-size: 0.78rem; }
+
+.detail-evidence-row {
+  margin-top: 9px;
+}
+
+.detail-evidence-head,
+.detail-evidence-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.detail-evidence-head { font-size: 0.8rem; }
+.detail-evidence-name { font-weight: 500; }
+.detail-evidence-frequency { text-align: right; }
+
+.detail-evidence-meta {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin: 2px 0 4px;
+  font-size: 0.72rem;
+}
+
+.detail-status {
+  padding: 1px 5px;
+  border: 1px solid var(--mp-border);
+  border-radius: 999px;
+}
+
+.detail-status.significant {
+  color: var(--mp-success-ink);
+  background: var(--mp-success-bg);
+  border-color: var(--mp-success-border);
+}
+
+.detail-no-evidence,
+.detail-loading,
+.detail-notes,
+.detail-error {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.detail-error { color: var(--mp-danger); }
 
 /* --- Responsive --- */
 @media (max-width: 700px) {

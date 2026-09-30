@@ -375,18 +375,19 @@
 
           <div class="concept-card">
             <span class="concept-tag tag-ui">Interface</span>
-            <h3 class="concept-title">Drill-Down into Subtypes</h3>
+            <h3 class="concept-title">Drill-Down into Detailed Tumor Types</h3>
             <p class="concept-desc">
               Each result card represents a broad tumor group (e.g. LUNG). Click on it to
-              open guidance for the eligible within-parent subtype descriptions available
-              on the Tumor-Type Profile and Gene Profile pages.
+              view the submitted alterations' observed frequencies and within-parent fold
+              enrichments across the eligible detailed tumor types under that broad label.
             </p>
             <div class="concept-example">
               <div class="label">How it works</div>
               <p style="margin: 0; font-size: 0.82rem; color: var(--ink-soft); line-height: 1.5;">
-                BALL predicts only the 23 broad tumor groups. Subtype prediction is disabled.
-                The profile pages show observed within-parent frequencies for eligible labels;
-                those descriptive tables are not subtype probabilities or a classifier.
+                BALL predicts only the 23 broad tumor groups. Detailed tumor-type prediction
+                is disabled. The expanded rows show descriptive mutation/CNA single-event
+                counts, frequencies, fold enrichments and q-values—not subtype probabilities
+                or likelihoods. SV and combination frequencies are not available there.
               </p>
             </div>
           </div>
@@ -415,8 +416,9 @@
               depletion (&lt;1x). The label shows the fold enrichment and the raw count.
             </li>
             <li>
-              <strong>Click the card</strong> for subtype guidance. Use the profile pages
-              for descriptive frequencies; the result card does not generate subtype predictions.
+              <strong>Click the card</strong> to compare the submitted mutation/CNA singles
+              across its eligible detailed tumor types. This drill-down is descriptive and
+              does not generate detailed tumor-type predictions or likelihoods.
             </li>
           </ol>
         </div>

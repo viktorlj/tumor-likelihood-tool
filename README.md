@@ -48,6 +48,12 @@ Then open http://localhost:8000.
 }
 ```
 
+### `POST /api/v1/detailed-profile/{broad_tumor_type}`
+
+Returns descriptive event/callable counts, frequencies, within-parent fold enrichments,
+and q-values for submitted mutation/CNA singles across the eligible detailed tumor types
+under a broad class. It does not return BALL predictions, posteriors, or likelihoods.
+
 ### `GET /api/v1/meta`
 
 Returns model metadata, supported CNA states, and class priors.

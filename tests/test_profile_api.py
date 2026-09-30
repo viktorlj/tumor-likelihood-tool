@@ -95,6 +95,32 @@ class TestTumorProfileAPI:
             assert item["q_value"] < 0.05
             assert item["fold_enrichment"] > 1.0
 
+    def test_detailed_drilldown_reports_skin_frequencies_without_predictions(
+        self, client: TestClient
+    ) -> None:
+        response = client.post(
+            "/api/v1/detailed-profile/SKIN_AND_MELANOMA",
+            json={
+                "alterations": [
+                    {"kind": "mutation", "gene": "BRAF", "protein": "p.V600E"},
+                    {"kind": "cna", "gene": "CDKN2A", "cna_state": "DeepDeletion"},
+                ]
+            },
+        )
+        assert response.status_code == 200
+        body = response.json()
+        assert len(body["profiles"]) == 4
+        cutaneous = next(
+            profile
+            for profile in body["profiles"]
+            if profile["tumor_type"] == "Cutaneous Melanoma"
+        )
+        evidence = {item["event_id"]: item for item in cutaneous["evidence"]}
+        assert evidence["MUT_ALLELE|BRAF|p.V600E"]["affected_count"] == 241
+        assert evidence["MUT_ALLELE|BRAF|p.V600E"]["group_total"] == 1025
+        assert evidence["MUT_ALLELE|BRAF|p.V600E"]["fold_enrichment"] > 1
+        assert "posterior" not in cutaneous
+
 
 class TestGeneProfileAPI:
     def test_valid_gene(self, client: TestClient) -> None:

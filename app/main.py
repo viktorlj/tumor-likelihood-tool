@@ -19,11 +19,17 @@ from .profile_queries import (
     VALID_EVIDENCE_TYPES,
     VALID_SORT_OPTIONS,
     get_gene_list,
+    query_detailed_event_profiles,
     query_gene_profile,
     query_tumor_profile,
 )
 from .schemas import (
     ConfidenceAssessment,
+    CnaInput,
+    DetailedEvidenceItem,
+    DetailedProfileRequest,
+    DetailedProfileResponse,
+    DetailedTumorTypeProfile,
     GeneProfileItem,
     GeneProfileResponse,
     MetaResponse,
@@ -31,9 +37,12 @@ from .schemas import (
     PredictResponse,
     PredictionLevelResult,
     ProfileItem,
+    MutationInput,
+    StructuralVariantInput,
     TumorProfileResponse,
 )
-from .scoring import TumorLikelihoodModel
+from .parser import normalize_cna_input, normalize_mutation_input, normalize_sv_input
+from .scoring import CNA_STATE_TOKEN, TumorLikelihoodModel
 
 
 def create_app(
@@ -130,6 +139,40 @@ def create_app(
         ]
         items.sort(key=lambda t: t["name"])
         return items
+
+    def _requested_profile_events(
+        alterations: list[MutationInput | CnaInput | StructuralVariantInput],
+    ) -> tuple[list[tuple[str, str]], list[str]]:
+        """Map submitted inputs to descriptive single-event profile identities."""
+        requested: dict[str, str] = {}
+        notes: list[str] = []
+        sv_genes: list[str] = []
+
+        for alteration in alterations:
+            if isinstance(alteration, MutationInput):
+                normalized = normalize_mutation_input(alteration)
+                if normalized.protein:
+                    requested[
+                        f"MUT_ALLELE|{normalized.gene}|{normalized.protein}"
+                    ] = f"{normalized.gene} {normalized.protein}"
+                requested[f"MUT_GENE|{normalized.gene}"] = f"{normalized.gene} mutation"
+            elif isinstance(alteration, CnaInput):
+                normalized = normalize_cna_input(alteration)
+                token = CNA_STATE_TOKEN[normalized.cna_state or ""]
+                requested[
+                    f"CNA|{normalized.gene}|{token}"
+                ] = f"{normalized.gene} {normalized.cna_state}"
+            elif isinstance(alteration, StructuralVariantInput):
+                normalized = normalize_sv_input(alteration)
+                sv_genes.append(normalized.gene)
+
+        if sv_genes:
+            notes.append(
+                "Detailed structural-variant frequencies are unavailable for: "
+                + ", ".join(sorted(set(sv_genes)))
+                + "."
+            )
+        return list(requested.items()), notes
 
     @app.get("/tumor-profile", response_class=HTMLResponse)
     async def tumor_profile_page(request: Request) -> HTMLResponse:
@@ -281,6 +324,83 @@ def create_app(
                 )
                 for item in items
             ],
+        )
+
+    @app.post(
+        "/api/v1/detailed-profile/{broad_tumor_type}",
+        response_model=DetailedProfileResponse,
+    )
+    async def detailed_profile_api(
+        broad_tumor_type: str,
+        payload: DetailedProfileRequest,
+    ) -> DetailedProfileResponse:
+        """Return non-predictive submitted-event evidence for detailed tumor types."""
+        loaded_model = get_model()
+        broad_level = loaded_model.artifacts.levels["tumor"]
+        if broad_tumor_type not in broad_level.class_to_index:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Unknown broad tumor type: {broad_tumor_type}",
+            )
+
+        detailed_names = loaded_model.artifacts.tumor_to_detailed.get(
+            broad_tumor_type, []
+        )
+        try:
+            requested, notes = _requested_profile_events(list(payload.alterations))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        event_ids = [event_id for event_id, _ in requested]
+        rows = query_detailed_event_profiles(
+            loaded_model.artifacts.evidence_detailed_path,
+            detailed_names,
+            event_ids,
+        )
+
+        rows_by_type: dict[str, list[dict]] = {name: [] for name in detailed_names}
+        for row in rows:
+            rows_by_type[str(row["class_name"])].append(row)
+
+        found_event_ids = {str(row["event_id"]) for row in rows}
+        for event_id, event_label in requested:
+            if event_id not in found_event_ids:
+                notes.append(
+                    f"No detailed tumor-type frequency row is available for {event_label}."
+                )
+
+        notes.insert(
+            0,
+            "These are descriptive frequencies and within-parent fold enrichments; "
+            "BALL does not produce detailed tumor-type predictions or likelihoods.",
+        )
+        notes.append(
+            "Only submitted mutation/CNA single alterations are shown; combination "
+            "terms are not available in the detailed profile tables."
+        )
+
+        detailed_level = loaded_model.artifacts.levels["detailed"]
+        profiles = []
+        for name in detailed_names:
+            class_index = detailed_level.class_to_index.get(name)
+            if class_index is None:
+                continue
+            evidence = []
+            for row in rows_by_type[name]:
+                row = dict(row)
+                row.pop("class_name", None)
+                evidence.append(DetailedEvidenceItem(**row))
+            profiles.append(
+                DetailedTumorTypeProfile(
+                    tumor_type=name,
+                    sample_count=detailed_level.sample_counts[class_index],
+                    evidence=evidence,
+                )
+            )
+
+        return DetailedProfileResponse(
+            broad_tumor_type=broad_tumor_type,
+            profiles=profiles,
+            notes=notes,
         )
 
     @app.get("/health")

@@ -12,6 +12,8 @@ const resultsPanel = document.getElementById("results-panel");
 
 // Cached from last prediction
 let lastData = null;
+let lastPayload = null;
+let detailRequestSerial = 0;
 
 function addMutationRow(defaults = { gene: "", protein: "" }) {
   const row = mutationTemplate.content.firstElementChild.cloneNode(true);
@@ -49,18 +51,38 @@ function formatFreq(affected, total) {
   return `${affected.toLocaleString()} / ${total.toLocaleString()} (${pctStr}%)`;
 }
 
+function escapeHtml(value) {
+  const el = document.createElement("span");
+  el.textContent = String(value ?? "");
+  return el.innerHTML;
+}
+
+function formatFoldEnrichment(value) {
+  const fe = Number(value);
+  if (fe >= 100) return `${fe.toFixed(0)}x`;
+  if (fe >= 10) return `${fe.toFixed(1)}x`;
+  return `${fe.toFixed(2)}x`;
+}
+
+function formatQValue(value) {
+  const q = Number(value);
+  if (q === 0) return "<1e-300";
+  if (q < 0.001) return q.toExponential(1);
+  return q.toFixed(4);
+}
+
 function renderFreqBar(term) {
   const fe = Number(term.fold_enrichment);
   const hasFreq = term.affected_count != null && term.group_total != null && term.group_total > 0;
   const cappedWidth = Math.min(fe / 10, 1) * 100;
   const depleted = fe < 1.0;
-  const feLabel = fe >= 100 ? fe.toFixed(0) + "x" : fe >= 10 ? fe.toFixed(1) + "x" : fe.toFixed(2) + "x";
+  const feLabel = formatFoldEnrichment(fe);
   const freqStr = hasFreq ? formatFreq(term.affected_count, term.group_total) : "";
 
   return `
     <div class="freq-bar-container">
       <div class="freq-bar-label mp-soft">
-        <span>${term.event_label}</span>
+        <span>${escapeHtml(term.event_label)}</span>
         <span>${feLabel} enriched${freqStr ? " \u00b7 " + freqStr : ""}</span>
       </div>
       <div class="mp-bar-track">
@@ -70,64 +92,85 @@ function renderFreqBar(term) {
   `;
 }
 
-function renderDetailPanel(tumorType) {
-  if (!lastData) return "";
-
-  const mapping = lastData.tumor_to_detailed || {};
-  const detailedTypes = mapping[tumorType] || [];
-  if (detailedTypes.length === 0) return "";
-
-  const detailedRankings = lastData.results?.detailed?.rankings || [];
-
-  // Build lookup of detailed results by class name
-  const detailedByName = {};
-  detailedRankings.forEach((r) => { detailedByName[r.class_name] = r; });
-
-  // Filter to subtypes within this tumor group that have evidence
-  const matchedSubtypes = detailedTypes
-    .map((name) => detailedByName[name])
-    .filter((r) => r && r.evidence_terms && r.evidence_terms.length > 0);
-
-  if (matchedSubtypes.length === 0) {
-    return `
-      <div class="detail-panel">
-        <div class="mp-section-title">Within-parent subtypes</div>
-        <div class="detail-no-evidence mp-soft">BALL does not produce subtype predictions. Use the Tumor-Type Profile page for descriptive within-parent alteration frequencies.</div>
-      </div>
-    `;
-  }
-
-  // Sort by posterior descending
-  matchedSubtypes.sort((a, b) => b.posterior - a.posterior);
-
-  const subtypeHtml = matchedSubtypes.map((r) => {
-    const postPct = (r.posterior * 100).toFixed(2);
-    const priorPct = (r.prior_probability * 100).toFixed(2);
-
-    const bars = (r.evidence_terms || [])
-      .filter((t) => t.fold_enrichment != null)
-      .slice(0, 4)
-      .map((t) => renderFreqBar(t))
-      .join("");
-
-    return `
-      <div class="detail-subtype">
-        <div class="detail-subtype-header mp-flex mp-between">
-          <span class="detail-subtype-name">${r.class_name}</span>
-          <span class="detail-subtype-posterior">${postPct}%</span>
-        </div>
-        <div class="detail-subtype-meta mp-soft">${priorPct}% prior</div>
-        ${bars}
-      </div>
-    `;
-  }).join("");
+function renderDetailedEvidence(item) {
+  const fe = Number(item.fold_enrichment);
+  const depleted = fe < 1.0;
+  const width = Math.min(fe / 10, 1) * 100;
+  const status = item.is_significant ? "FDR-significant" : "Descriptive";
+  const statusClass = item.is_significant ? "detail-status significant" : "detail-status";
 
   return `
-    <div class="detail-panel">
-      <div class="mp-section-title">Detailed subtypes within ${tumorType.replace(/_/g, " ")}</div>
-      ${subtypeHtml}
+    <div class="detail-evidence-row">
+      <div class="detail-evidence-head">
+        <span class="detail-evidence-name">${escapeHtml(item.event_label)}</span>
+        <span class="detail-evidence-frequency">${formatFreq(item.affected_count, item.group_total)}</span>
+      </div>
+      <div class="detail-evidence-meta mp-soft">
+        <span>Fold enrichment ${formatFoldEnrichment(fe)}</span>
+        <span>q=${formatQValue(item.q_value)}</span>
+        <span class="${statusClass}">${status}</span>
+      </div>
+      <div class="mp-bar-track">
+        <div class="mp-bar-fill${depleted ? " depleted" : ""}" style="width: ${width}%"></div>
+      </div>
     </div>
   `;
+}
+
+function renderDetailPanel(data) {
+  const profiles = data.profiles || [];
+  const mainNote = data.notes?.[0] ||
+    "Descriptive evidence only; BALL does not produce detailed tumor-type predictions.";
+  const additionalNotes = (data.notes || []).slice(1);
+
+  const profilesHtml = profiles.length
+    ? profiles.map((profile) => {
+      const evidenceHtml = profile.evidence.length
+        ? profile.evidence.map(renderDetailedEvidence).join("")
+        : '<div class="detail-no-evidence mp-soft">No submitted mutation/CNA frequency rows are available for this detailed tumor type.</div>';
+      return `
+        <section class="detail-subtype">
+          <div class="detail-subtype-header mp-flex mp-between">
+            <span class="detail-subtype-name">${escapeHtml(profile.tumor_type)}</span>
+            <span class="detail-subtype-meta">n=${Number(profile.sample_count).toLocaleString()}</span>
+          </div>
+          ${evidenceHtml}
+        </section>
+      `;
+    }).join("")
+    : '<div class="detail-no-evidence mp-soft">No eligible detailed tumor types are defined for this broad class.</div>';
+
+  const notesHtml = additionalNotes.length
+    ? `<div class="detail-notes mp-soft">${additionalNotes.map((note) => `<div>\u2022 ${escapeHtml(note)}</div>`).join("")}</div>`
+    : "";
+
+  return `
+    <div class="mp-section-title">Detailed Tumor Types within ${escapeHtml(data.broad_tumor_type.replace(/_/g, " "))}</div>
+    <div class="detail-boundary"><strong>Descriptive only.</strong> ${escapeHtml(mainNote)}</div>
+    ${profilesHtml}
+    ${notesHtml}
+  `;
+}
+
+async function loadDetailedProfiles(tumorType, card, requestSerial) {
+  const panel = card.querySelector(".detail-panel");
+  try {
+    const response = await fetch(`/api/v1/detailed-profile/${encodeURIComponent(tumorType)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ alterations: lastPayload.alterations }),
+    });
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      throw new Error(parseResponseError(payload));
+    }
+    const data = await response.json();
+    if (requestSerial !== detailRequestSerial || !card.classList.contains("active")) return;
+    panel.innerHTML = renderDetailPanel(data);
+  } catch (error) {
+    if (requestSerial !== detailRequestSerial || !card.classList.contains("active")) return;
+    panel.innerHTML = `<div class="detail-error">Unable to load detailed tumor-type frequencies: ${escapeHtml(error.message || error)}</div>`;
+  }
 }
 
 function renderConfidence(confidence) {
@@ -178,11 +221,13 @@ function renderRankings(target, rankings) {
       .map((t) => renderFreqBar(t))
       .join("");
 
+    const detailedTypes = lastData?.tumor_to_detailed?.[item.class_name] || [];
+    const hasDetailedTypes = detailedTypes.length > 0;
     const card = document.createElement("article");
-    card.className = "mp-card result-card";
+    card.className = `mp-card result-card ${hasDetailedTypes ? "has-details" : "no-details"}`;
     card.innerHTML = `
       <div class="result-header mp-flex mp-between">
-        <span class="class-name">${item.class_name}</span>
+        <span class="class-name">${escapeHtml(item.class_name)}</span>
         <span class="posterior">${posteriorPct}%</span>
       </div>
       <div class="score-meta mp-soft">Prior ${priorPct}% | log probability ${Number(item.log_score).toFixed(3)}</div>
@@ -191,30 +236,53 @@ function renderRankings(target, rankings) {
           ? `<div class="mp-section-title" style="margin-top:10px">Aberration frequency in this type</div>${freqBarsHtml}`
           : ""
       }
-      <div class="expand-hint mp-soft">Click for subtype guidance</div>
+      <div class="expand-hint mp-soft">${hasDetailedTypes ? "Click for detailed tumor type frequencies" : "No eligible detailed tumor types"}</div>
     `;
 
-    card.addEventListener("click", () => {
+    if (hasDetailedTypes) {
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.setAttribute("aria-expanded", "false");
+    }
+
+    const toggleDetails = () => {
+      if (!hasDetailedTypes) return;
       const isExpanded = card.classList.contains("active");
+      detailRequestSerial += 1;
       // Collapse all
-      target.querySelectorAll(".mp-card").forEach((c) => {
+      target.querySelectorAll(".result-card.has-details").forEach((c) => {
         c.classList.remove("active");
+        c.setAttribute("aria-expanded", "false");
         const dp = c.querySelector(".detail-panel");
         if (dp) dp.remove();
         const hint = c.querySelector(".expand-hint");
-        if (hint) hint.textContent = "Click for subtype guidance";
+        if (hint && c.classList.contains("has-details")) {
+          hint.textContent = "Click for detailed tumor type frequencies";
+        }
       });
 
       if (!isExpanded) {
         card.classList.add("active");
+        card.setAttribute("aria-expanded", "true");
         const hint = card.querySelector(".expand-hint");
         if (hint) hint.textContent = "Click to collapse";
-        const detailHtml = renderDetailPanel(item.class_name);
-        if (detailHtml) {
-          card.insertAdjacentHTML("beforeend", detailHtml);
-        }
+        card.insertAdjacentHTML(
+          "beforeend",
+          '<div class="detail-panel" aria-live="polite"><div class="detail-loading mp-soft">Loading detailed tumor-type frequencies…</div></div>',
+        );
+        loadDetailedProfiles(item.class_name, card, detailRequestSerial);
       }
-    });
+    };
+
+    if (hasDetailedTypes) {
+      card.addEventListener("click", toggleDetails);
+      card.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          toggleDetails();
+        }
+      });
+    }
 
     target.appendChild(card);
   });
@@ -287,6 +355,7 @@ async function runPrediction(event) {
     }
 
     lastData = await response.json();
+    lastPayload = payload;
     notesBox.innerHTML = (lastData.notes || []).map((n) => `<div>\u2022 ${n}</div>`).join("");
 
     renderConfidence(lastData.confidence);
