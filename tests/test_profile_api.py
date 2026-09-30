@@ -168,6 +168,9 @@ class TestPageRoutes:
         resp = client.get("/gene-profile")
         assert resp.status_code == 200
         assert "Gene Profile" in resp.text
+        assert "Broad Tumor Type (23)" in resp.text
+        assert "Detailed Tumor Type" in resp.text
+        assert "Within-Parent Subtype" not in resp.text
         assert "mp-nav" in resp.text
 
     def test_index_has_navbar(self, client: TestClient) -> None:

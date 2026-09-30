@@ -139,7 +139,9 @@
 
     let html = '<table class="profile-table"><thead><tr>';
     html += "<th>#</th>";
-    html += "<th>Tumor Type</th>";
+    html += levelSelect.value === "detailed"
+      ? "<th>Detailed Tumor Type</th>"
+      : "<th>Broad Tumor Type</th>";
     if (isAllele) {
       html += "<th>Variant</th>";
     } else if (isCna) {
