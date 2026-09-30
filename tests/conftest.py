@@ -184,8 +184,8 @@ def synthetic_data_dir(tmp_path: Path) -> Path:
         "SV|ALK",
     ])
     mean = np.asarray([
-        [0.0, 0.2, 2.0, -0.2, -1.0, 1.0],
-        [0.0, 0.8, -1.0, 1.5, 2.0, -1.0],
+        [0.2, 2.0, -0.2, -1.0, 1.0, 0.0],
+        [0.8, -1.0, 1.5, 2.0, -1.0, 0.0],
     ], dtype=np.float32)
     np.savez_compressed(
         tmp_path / "ball_model.npz",

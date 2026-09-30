@@ -231,8 +231,11 @@ class TumorLikelihoodModel:
         ball = self.artifacts.ball
         if not selected:
             return ball.priors.copy()
-        columns = np.asarray([feature.index + 1 for feature in selected], dtype=np.int64)
-        logits = ball.draws[:, :, 0] + ball.draws[:, :, columns].sum(axis=2)
+        # BALL was fitted with ``add_intercept()``, which appends the intercept
+        # after every molecular feature.  Keep this ordering aligned with the
+        # frozen training artifact: [feature_0, ..., feature_n, intercept].
+        columns = np.asarray([feature.index for feature in selected], dtype=np.int64)
+        logits = ball.draws[:, :, -1] + ball.draws[:, :, columns].sum(axis=2)
         raw = _softmax_rows(logits).mean(axis=0, dtype=np.float64)
         if ball.temperature != 1.0:
             calibrated_logits = np.log(np.clip(raw, 1e-300, 1.0)) / ball.temperature
@@ -248,7 +251,7 @@ class TumorLikelihoodModel:
         mean = self.artifacts.ball.mean
         terms: list[dict[str, object]] = []
         for feature in selected:
-            coefficient = float(mean[class_index, feature.index + 1])
+            coefficient = float(mean[class_index, feature.index])
             fold_enrichment, affected_count, group_total = _profile_values(
                 tumor_events.get(feature.feature_id), class_index
             )
