@@ -139,6 +139,45 @@
         margin: 4px 0;
       }
 
+      .core-gene-disclosure {
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--mp-border);
+      }
+
+      .core-gene-disclosure summary {
+        color: var(--mp-accent);
+        cursor: pointer;
+        font-size: 0.84rem;
+        font-weight: 600;
+      }
+
+      .core-gene-disclosure summary::marker { color: var(--mp-accent); }
+      .core-gene-disclosure[open] summary { margin-bottom: 8px; }
+
+      .core-gene-note {
+        margin: 0 0 10px;
+        color: var(--mp-ink-soft);
+        font-size: 0.8rem;
+        line-height: 1.5;
+      }
+
+      .core-gene-list {
+        columns: 7 90px;
+        column-gap: 18px;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+
+      .core-gene {
+        break-inside: avoid;
+        color: var(--mp-ink);
+        font-family: var(--mp-mono);
+        font-size: 0.76rem;
+        line-height: 1.65;
+      }
+
       .concept-card p:last-child { margin-bottom: 0; }
 
       .walkthrough {
@@ -192,6 +231,10 @@
 
       @media (prefers-reduced-motion: reduce) {
         .concept-card { animation: none; }
+      }
+
+      @media (max-width: 700px) {
+        .core-gene-list { columns: 3 80px; }
       }
     </style>
   </head>
@@ -442,6 +485,22 @@
                 absence are not encoded as observed negative evidence; no SV-containing pair is used.
               </p>
             </div>
+            {% if release.core_genes %}
+            <details class="core-gene-disclosure">
+              <summary>View the full {{ release.shared_gene_set }}-gene mutation/CNA core</summary>
+              <p class="core-gene-note">
+                These genes form the common mutation and numeric-CNA measurement core used for
+                development and descriptive profile frequencies. BALL retains selected alterations
+                and pairs from this core; inclusion here does not mean that every gene is a BALL input.
+                Use your browser's Find command to locate a gene symbol.
+              </p>
+              <ul class="core-gene-list" aria-label="Shared mutation and CNA core genes">
+                {% for gene in release.core_genes %}
+                <li class="core-gene">{{ gene }}</li>
+                {% endfor %}
+              </ul>
+            </details>
+            {% endif %}
           </div>
 
           <div class="concept-card">

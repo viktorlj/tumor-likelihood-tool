@@ -107,15 +107,27 @@ def create_app(
     def tutorial_context() -> dict[str, object]:
         """Read current release metadata without loading the full BALL model."""
         manifest_path = app.state.data_dir / "build_manifest.json"
+        catalog_path = app.state.data_dir / "event_catalog.json"
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         except (FileNotFoundError, json.JSONDecodeError, OSError):
             manifest = {}
+        try:
+            catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            catalog = {}
 
         model_info = manifest.get("model", {})
         profile_info = manifest.get("profiles", {})
         heldout_info = manifest.get("heldout_internal_test", {})
         calibration = manifest.get("calibration", {})
+        mutation_genes = catalog.get("mutation_genes", [])
+        cna_genes = catalog.get("cna_genes", [])
+        core_genes = (
+            sorted(set(map(str, mutation_genes)) & set(map(str, cna_genes)))
+            if isinstance(mutation_genes, list) and isinstance(cna_genes, list)
+            else []
+        )
 
         def format_count(value: object) -> str | None:
             try:
@@ -151,7 +163,10 @@ def create_app(
             "model_pairs": format_count(model_info.get("pairs")),
             "sv_anchor_singles": format_count(model_info.get("sv_anchor_singles")),
             "training_patients": format_count(model_info.get("training_patients")),
-            "shared_gene_set": format_count(profile_info.get("shared_gene_set")),
+            "shared_gene_set": format_count(
+                len(core_genes) if core_genes else profile_info.get("shared_gene_set")
+            ),
+            "core_genes": core_genes,
             "probability_threshold": format_percent(
                 calibration.get("probability_threshold"), digits=0
             ),

@@ -214,5 +214,9 @@ class TestPageRoutes:
         assert "held-out internal test set" in resp.text
         assert "FDR-significant" in resp.text
         assert "not clinical probabilities" in resp.text
+        assert "View the full 278-gene mutation/CNA core" in resp.text
+        assert resp.text.count('class="core-gene"') == 278
+        assert ">ABL1</li>" in resp.text
+        assert ">ZRSR2</li>" in resp.text
         assert "/static/app.css?v=3" in resp.text
         assert "var(--accent)" not in resp.text
