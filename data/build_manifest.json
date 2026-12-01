@@ -31,7 +31,7 @@
     "training_patients": 70675
   },
   "model_source_run": "shared_core_sv_current_pairs_retro_heldout_20260921_b",
-  "model_version": "BALL-20260921",
+  "model_version": "BETO-20260921",
   "profile_source_run": "shared_core_web_profiles_20260910_a",
   "profiles": {
     "development_patients": 70675,
@@ -41,12 +41,12 @@
     "tumor_rows": 94162
   },
   "public_artifact": {
-    "ball_model_sha256": "14fdb4187c8e2566d122c00ef89ced5cc945eaed90227b1b71380a5ad8e6517e",
+    "beto_model_sha256": "14fdb4187c8e2566d122c00ef89ced5cc945eaed90227b1b71380a5ad8e6517e",
     "maximum_absolute_coefficient_rounding_error": 2.3834590567872738e-07,
     "source_dtype": "float64",
     "storage_dtype": "float32"
   },
-  "reader_facing_model_name": "BALL",
+  "reader_facing_model_name": "BETO",
   "research_use_only": true,
   "source_hashes": {
     "final_model_npz": "98f114e7c6bc2be84660a827c66efc2616f21e63a346e8c27eb7be445af729bb",

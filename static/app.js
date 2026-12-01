@@ -120,7 +120,7 @@ function renderDetailedEvidence(item) {
 function renderDetailPanel(data) {
   const profiles = data.profiles || [];
   const mainNote = data.notes?.[0] ||
-    "Descriptive evidence only; BALL does not produce detailed tumor-type predictions.";
+    "Descriptive evidence only; BETO does not produce detailed tumor-type predictions.";
   const additionalNotes = (data.notes || []).slice(1);
 
   const profilesHtml = profiles.length

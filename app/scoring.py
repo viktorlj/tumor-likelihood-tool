@@ -1,4 +1,4 @@
-"""Runtime inference for the frozen BALL tumor classifier."""
+"""Runtime inference for the frozen BETO tumor classifier."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ CONFIDENCE_TIERS = [
 
 @dataclass(frozen=True)
 class SelectedFeature:
-    """One positive BALL feature activated by the submitted profile."""
+    """One positive BETO feature activated by the submitted profile."""
 
     index: int
     feature_id: str
@@ -67,7 +67,7 @@ def _normalize_inputs(
 
 
 def _feature_label(feature_id: str) -> tuple[str, str]:
-    """Return a reader-facing label and evidence type for a BALL feature."""
+    """Return a reader-facing label and evidence type for a BETO feature."""
     if feature_id.startswith("MUT_GENE|"):
         return f"{feature_id.split('|')[1]} mutation", "mutation_gene"
     if feature_id.startswith("MUT_ALLELE|"):
@@ -105,7 +105,7 @@ def _metadata(feature_id: str) -> dict[str, str | None]:
         left, right = feature_id.removeprefix("PAIR|").split("&", 1)
         left_gene = left.split("|")[1] if "|" in left else left
         right_gene = right.split("|")[1] if "|" in right else right
-        return {"gene": None, **empty, "pair_type": "BALL interaction",
+        return {"gene": None, **empty, "pair_type": "BETO interaction",
                 "gene1": left_gene, "gene2": right_gene}
     return {"gene": None, **empty}
 
@@ -128,7 +128,7 @@ def _profile_values(
 
 
 class TumorLikelihoodModel:
-    """Frozen normal-prior BALL posterior-predictive tumor classifier."""
+    """Frozen normal-prior BETO posterior-predictive tumor classifier."""
 
     def __init__(self, artifacts: ModelArtifacts) -> None:
         self.artifacts = artifacts
@@ -141,7 +141,7 @@ class TumorLikelihoodModel:
         return self.artifacts.model_version
 
     def metadata(self) -> dict[str, object]:
-        ball = self.artifacts.ball
+        beto = self.artifacts.beto
         priors_meta: dict[str, dict[str, int]] = {}
         for level_name, level in self.artifacts.levels.items():
             priors_meta[level_name] = {
@@ -153,29 +153,29 @@ class TumorLikelihoodModel:
             "model_version": self.artifacts.model_version,
             "priors": priors_meta,
             "settings": {
-                "posterior_draws": int(ball.draws.shape[0]),
-                "model_features": len(ball.feature_names),
-                "model_pairs": len(ball.pair_requirements),
-                "sv_anchor_singles": sum(name.startswith("SV|") for name in ball.feature_names),
-                "temperature": ball.temperature,
-                "probability_threshold": ball.probability_threshold,
+                "posterior_draws": int(beto.draws.shape[0]),
+                "model_features": len(beto.feature_names),
+                "model_pairs": len(beto.pair_requirements),
+                "sv_anchor_singles": sum(name.startswith("SV|") for name in beto.feature_names),
+                "temperature": beto.temperature,
+                "probability_threshold": beto.probability_threshold,
                 "positive_evidence_only": True,
                 "subtype_prediction_enabled": False,
             },
             "supported_cna_states": ["Amplification", "DeepDeletion"],
             "supported_sv_anchors": [
                 name.split("|", 1)[1]
-                for name in ball.feature_names if name.startswith("SV|")
+                for name in beto.feature_names if name.startswith("SV|")
             ],
         }
 
     def _canonical_feature(self, proposed: str) -> str | None:
-        return self.artifacts.ball.casefold_feature_lookup.get(proposed.casefold())
+        return self.artifacts.beto.casefold_feature_lookup.get(proposed.casefold())
 
     def _select_features(
         self, normalized: list[NormalizedAlteration]
     ) -> tuple[list[SelectedFeature], list[str]]:
-        ball = self.artifacts.ball
+        beto = self.artifacts.beto
         active_ids: set[str] = set()
         notes: list[str] = []
 
@@ -192,11 +192,11 @@ class TumorLikelihoodModel:
                         active_ids.add(allele_feature)
                     elif gene_feature:
                         notes.append(
-                            f"No selected BALL allele feature for {item.gene} {item.protein}; "
+                            f"No selected BETO allele feature for {item.gene} {item.protein}; "
                             "used gene-level evidence and retained the gene mutation feature."
                         )
                 if not gene_feature:
-                    notes.append(f"{item.gene} is not a selected BALL mutation feature.")
+                    notes.append(f"{item.gene} is not a selected BETO mutation feature.")
             elif item.kind == "cna":
                 token = CNA_STATE_TOKEN[item.cna_state or ""]
                 feature = self._canonical_feature(f"CNA|{item.gene}|{token}")
@@ -204,7 +204,7 @@ class TumorLikelihoodModel:
                     active_ids.add(feature)
                 else:
                     notes.append(
-                        f"{item.gene} {item.cna_state} is not a selected BALL feature."
+                        f"{item.gene} {item.cna_state} is not a selected BETO feature."
                     )
             elif item.kind == "sv":
                 feature = self._canonical_feature(f"SV|{item.gene}")
@@ -212,33 +212,33 @@ class TumorLikelihoodModel:
                     active_ids.add(feature)
                 else:
                     notes.append(
-                        f"{item.gene} is not one of BALL's 12 positive-only structural-variant anchors."
+                        f"{item.gene} is not one of BETO's 12 positive-only structural-variant anchors."
                     )
 
-        active_indices = {ball.feature_to_index[feature_id] for feature_id in active_ids}
-        for index, (left, right) in ball.pair_requirements.items():
+        active_indices = {beto.feature_to_index[feature_id] for feature_id in active_ids}
+        for index, (left, right) in beto.pair_requirements.items():
             if left in active_ids and right in active_ids:
                 active_indices.add(index)
 
         selected = []
         for index in sorted(active_indices):
-            feature_id = ball.feature_names[index]
+            feature_id = beto.feature_names[index]
             label, evidence_type = _feature_label(feature_id)
             selected.append(SelectedFeature(index, feature_id, label, evidence_type))
         return selected, notes
 
     def _probabilities(self, selected: list[SelectedFeature]) -> np.ndarray:
-        ball = self.artifacts.ball
+        beto = self.artifacts.beto
         if not selected:
-            return ball.priors.copy()
-        # BALL was fitted with ``add_intercept()``, which appends the intercept
+            return beto.priors.copy()
+        # BETO was fitted with ``add_intercept()``, which appends the intercept
         # after every molecular feature.  Keep this ordering aligned with the
         # frozen training artifact: [feature_0, ..., feature_n, intercept].
         columns = np.asarray([feature.index for feature in selected], dtype=np.int64)
-        logits = ball.draws[:, :, -1] + ball.draws[:, :, columns].sum(axis=2)
+        logits = beto.draws[:, :, -1] + beto.draws[:, :, columns].sum(axis=2)
         raw = _softmax_rows(logits).mean(axis=0, dtype=np.float64)
-        if ball.temperature != 1.0:
-            calibrated_logits = np.log(np.clip(raw, 1e-300, 1.0)) / ball.temperature
+        if beto.temperature != 1.0:
+            calibrated_logits = np.log(np.clip(raw, 1e-300, 1.0)) / beto.temperature
             raw = _softmax_rows(calibrated_logits[None, :])[0]
         return raw
 
@@ -248,7 +248,7 @@ class TumorLikelihoodModel:
         class_index: int,
     ) -> list[dict[str, object]]:
         tumor_events = self.artifacts.levels["tumor"].events
-        mean = self.artifacts.ball.mean
+        mean = self.artifacts.beto.mean
         terms: list[dict[str, object]] = []
         for feature in selected:
             coefficient = float(mean[class_index, feature.index])
@@ -279,18 +279,18 @@ class TumorLikelihoodModel:
         normalized = _normalize_inputs(alterations)
         selected, notes = self._select_features(normalized)
         probabilities = self._probabilities(selected)
-        ball = self.artifacts.ball
+        beto = self.artifacts.beto
 
         order = np.argsort(-probabilities, kind="stable")[:top_k]
         rankings = []
         for class_index in order:
             probability = float(probabilities[class_index])
             rankings.append({
-                "class_name": ball.classes[class_index],
+                "class_name": beto.classes[class_index],
                 "posterior": probability,
                 "log_score": math.log(max(probability, 1e-300)),
-                "prior_probability": float(ball.priors[class_index]),
-                "prior_log_probability": math.log(float(ball.priors[class_index])),
+                "prior_probability": float(beto.priors[class_index]),
+                "prior_log_probability": math.log(float(beto.priors[class_index])),
                 "evidence_terms": (
                     self._evidence_terms(selected, int(class_index)) if include_evidence else []
                 ),
@@ -300,18 +300,18 @@ class TumorLikelihoodModel:
         pair_count = len(selected) - single_count
         if selected:
             notes.append(
-                f"BALL used {single_count} selected single alteration"
+                f"BETO used {single_count} selected single alteration"
                 f"{'s' if single_count != 1 else ''} and {pair_count} selected pair"
                 f"{'s' if pair_count != 1 else ''}."
             )
         else:
             notes.append(
-                "No submitted alteration matched a selected BALL feature; rankings use "
+                "No submitted alteration matched a selected BETO feature; rankings use "
                 "the frozen development class priors and should be treated as abstained."
             )
         notes.append("Omitted measurements were not encoded as observed negative evidence.")
         notes.append(
-            "BALL predicts 23 broad tumor classes; the Detailed Tumor Type drill-down "
+            "BETO predicts 23 broad tumor classes; the Detailed Tumor Type drill-down "
             "provides descriptive within-parent frequencies and does not produce detailed "
             "tumor-type probabilities."
         )
@@ -322,7 +322,7 @@ class TumorLikelihoodModel:
             "top_posterior": top_probability,
             "historical_ppv": 0.12144702842377261 if not selected else CONFIDENCE_TIERS[-1][3],
             "description": (
-                "No selected BALL evidence was present; the held-out internal-test no-evidence "
+                "No selected BETO evidence was present; the held-out internal-test no-evidence "
                 "accuracy was 12.1%."
                 if not selected else CONFIDENCE_TIERS[-1][4]
             ),

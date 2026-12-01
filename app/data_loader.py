@@ -48,7 +48,7 @@ class ModelArtifacts:
     """In-memory model object shared by API handlers."""
 
     model_version: str
-    ball: "BallArtifacts"
+    beto: "BetoArtifacts"
     levels: dict[str, LevelArtifacts]
     tumor_to_detailed: dict[str, list[str]]
     evidence_tumor_path: Path | None = None
@@ -56,8 +56,8 @@ class ModelArtifacts:
 
 
 @dataclass(frozen=True)
-class BallArtifacts:
-    """Frozen BALL posterior draws and feature vocabulary used for inference."""
+class BetoArtifacts:
+    """Frozen BETO posterior draws and feature vocabulary used for inference."""
 
     classes: tuple[str, ...]
     priors: np.ndarray
@@ -165,7 +165,7 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
     evidence_detailed_path = data_dir / "evidence_detailed.parquet"
     evidence_tumor_path = data_dir / "evidence_tumor.parquet"
     tumor_mapping_path = data_dir / "tumor_mapping.json"
-    ball_model_path = data_dir / "ball_model.npz"
+    beto_model_path = data_dir / "beto_model.npz"
 
     required = [
         manifest_path,
@@ -174,7 +174,7 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
         evidence_detailed_path,
         evidence_tumor_path,
         tumor_mapping_path,
-        ball_model_path,
+        beto_model_path,
     ]
     missing = [str(path) for path in required if not path.exists()]
     if missing:
@@ -189,7 +189,7 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
     detailed_level = _load_prior_file(prior_detailed_path)
     tumor_level = _load_prior_file(prior_tumor_path)
 
-    with np.load(ball_model_path) as payload:
+    with np.load(beto_model_path) as payload:
         classes = tuple(str(value) for value in payload["classes"])
         priors = np.asarray(payload["priors"], dtype=np.float64)
         class_counts = np.asarray(payload["class_counts"], dtype=np.int64)
@@ -198,29 +198,29 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
         feature_names = tuple(str(value) for value in payload["feature_names"])
 
     if classes != tuple(tumor_level.classes):
-        raise ValueError("BALL class order does not match the tumor profile priors")
+        raise ValueError("BETO class order does not match the tumor profile priors")
     expected_shape = (len(classes), len(feature_names) + 1)
     if mean.shape != expected_shape or draws.ndim != 3 or draws.shape[1:] != expected_shape:
-        raise ValueError("Invalid BALL coefficient array shape")
+        raise ValueError("Invalid BETO coefficient array shape")
     if not np.isfinite(draws).all() or not np.isfinite(mean).all():
-        raise ValueError("BALL coefficient arrays contain non-finite values")
+        raise ValueError("BETO coefficient arrays contain non-finite values")
     if priors.shape != (len(classes),) or not np.isclose(priors.sum(), 1.0):
-        raise ValueError("Invalid BALL class priors")
+        raise ValueError("Invalid BETO class priors")
 
     feature_to_index = {name: index for index, name in enumerate(feature_names)}
     if len(feature_to_index) != len(feature_names):
-        raise ValueError("Duplicate BALL feature identity")
+        raise ValueError("Duplicate BETO feature identity")
     pair_requirements: dict[int, tuple[str, str]] = {}
     for index, name in enumerate(feature_names):
         if not name.startswith("PAIR|"):
             continue
         constituents = name.removeprefix("PAIR|").split("&")
         if len(constituents) != 2:
-            raise ValueError(f"Invalid BALL pair identity: {name}")
+            raise ValueError(f"Invalid BETO pair identity: {name}")
         pair_requirements[index] = (constituents[0], constituents[1])
 
     calibration = manifest.get("calibration", {})
-    ball = BallArtifacts(
+    beto = BetoArtifacts(
         classes=classes,
         priors=priors,
         class_counts=class_counts,
@@ -259,7 +259,7 @@ def load_model_artifacts(data_dir: Path) -> ModelArtifacts:
 
     return ModelArtifacts(
         model_version=str(manifest.get("model_version", "unknown")),
-        ball=ball,
+        beto=beto,
         levels={
             "detailed": detailed_level,
             "tumor": tumor_level,

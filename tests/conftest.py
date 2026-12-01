@@ -188,7 +188,7 @@ def synthetic_data_dir(tmp_path: Path) -> Path:
         [0.8, -1.0, 1.5, 2.0, -1.0, 0.0],
     ], dtype=np.float32)
     np.savez_compressed(
-        tmp_path / "ball_model.npz",
+        tmp_path / "beto_model.npz",
         mean=mean,
         draws=np.repeat(mean[None, :, :], 8, axis=0),
         priors=np.asarray([0.6, 0.4]),

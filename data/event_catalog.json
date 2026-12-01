@@ -279,7 +279,7 @@
     "YAP1",
     "ZRSR2"
   ],
-  "model": "BALL",
+  "model": "BETO",
   "model_feature_counts": {
     "pairs": 3031,
     "sv_anchor_singles": 12,

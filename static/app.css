@@ -5,6 +5,27 @@
 /* --- Hero section --- */
 .hero { grid-column: 1 / -1; }
 
+.hero-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 14px;
+}
+
+.hero-copy {
+  min-width: 0;
+  max-width: 68ch;
+}
+
+.hero-logo {
+  display: block;
+  width: clamp(220px, 28vw, 380px);
+  max-width: 100%;
+  height: auto;
+  flex-shrink: 0;
+}
+
 h1 { font-size: var(--mp-fs-xl); margin: 8px 0; }
 
 .tutorial-link {
@@ -182,6 +203,18 @@ h1 { font-size: var(--mp-fs-xl); margin: 8px 0; }
 .detail-error { color: var(--mp-danger); }
 
 /* --- Responsive --- */
+@media (max-width: 780px) {
+  .hero-header {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .hero-logo {
+    width: min(320px, 100%);
+  }
+}
+
 @media (max-width: 700px) {
   .form-sections { grid-template-columns: 1fr; }
   .row { grid-template-columns: 1fr; }

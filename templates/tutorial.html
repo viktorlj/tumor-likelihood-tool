@@ -12,7 +12,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/static/molpath.css?v=2" />
-    <link rel="stylesheet" href="/static/app.css?v=3" />
+    <link rel="stylesheet" href="/static/app.css?v=4" />
     <link rel="stylesheet" href="/static/profile.css?v=1" />
     <style>
       .tutorial-nav {
@@ -246,7 +246,7 @@
         <p class="mp-eyebrow">Reference Guide</p>
         <h1>How to Read the Results</h1>
         <p class="mp-subtitle">
-          A guide to the current BALL model, the statistics shown by the Tumor Likelihood Tool,
+          A guide to the current BETO model, the statistics shown by the Tumor Likelihood Tool,
           and the boundary between prediction and descriptive evidence.
         </p>
         {% if release.model_version %}
@@ -265,9 +265,9 @@
 
           <div class="concept-card">
             <span class="concept-tag tag-ui">Current Release</span>
-            <h3 class="concept-title">BALL Model and Evaluation</h3>
+            <h3 class="concept-title">BETO Model and Evaluation</h3>
             <p class="concept-desc">
-              BALL ranks 23 broad tumor classes using selected mutation and CNA singles,
+              BETO ranks 23 broad tumor classes using selected mutation and CNA singles,
               12 positive-only structural-variant anchors, and selected mutation&ndash;mutation,
               mutation&ndash;CNA, and CNA&ndash;CNA pairs.
             </p>
@@ -324,7 +324,7 @@
             <span class="concept-tag tag-stat">Statistic</span>
             <h3 class="concept-title">Posterior Probability</h3>
             <p class="concept-desc">
-              BALL's posterior-predictive probability after incorporating the submitted
+              BETO's posterior-predictive probability after incorporating the submitted
               positive mutation, CNA, structural-variant, and qualifying pair features.
               Tumor types are ranked by this value, shown as the bold percentage on each card.
             </p>
@@ -332,7 +332,7 @@
               <div class="label">Interpretation</div>
               <div class="example-row">
                 <span class="name">Higher value</span>
-                <span class="val">Stronger BALL ranking</span>
+                <span class="val">Stronger BETO ranking</span>
               </div>
               <div class="example-row">
                 <span class="name">Below 50%</span>
@@ -352,7 +352,7 @@
             <span class="concept-tag tag-stat">Statistic</span>
             <h3 class="concept-title">Confidence Tier</h3>
             <p class="concept-desc">
-              The tier is determined only by the highest BALL posterior-predictive value.
+              The tier is determined only by the highest BETO posterior-predictive value.
               The accompanying accuracy is the observed accuracy for patients in the same
               probability band in the held-out internal test set; it is not a patient-specific
               probability of correctness.
@@ -374,7 +374,7 @@
             <p class="concept-desc">
               How many times more (or fewer) an alteration occurs in one broad tumor type
               than in all other development tumor types. These descriptive values explain
-              observed frequencies; they are not the fitted BALL coefficients.
+              observed frequencies; they are not the fitted BETO coefficients.
             </p>
             <div class="concept-example">
               <div class="label">Illustrative frequency comparison</div>
@@ -432,9 +432,9 @@
 
           <div class="concept-card">
             <span class="concept-tag tag-stat">Statistic</span>
-            <h3 class="concept-title">BALL Model Contribution</h3>
+            <h3 class="concept-title">BETO Model Contribution</h3>
             <p class="concept-desc">
-              BALL is a jointly fitted multinomial regression. Each selected single alteration
+              BETO is a jointly fitted multinomial regression. Each selected single alteration
               or pair has a class-specific coefficient, and predictions average softmax
               probabilities across the frozen approximate posterior draws.
             </p>
@@ -461,7 +461,7 @@
 
           <div class="concept-card">
             <span class="concept-tag tag-data">Evidence</span>
-            <h3 class="concept-title">BALL Inputs</h3>
+            <h3 class="concept-title">BETO Inputs</h3>
             <p class="concept-desc">
               Submitted positive events activate selected single-alteration features and any
               selected mutation&ndash;mutation, mutation&ndash;CNA, or CNA&ndash;CNA pair whose two constituents are present.
@@ -490,8 +490,8 @@
               <summary>View the full {{ release.shared_gene_set }}-gene mutation/CNA core</summary>
               <p class="core-gene-note">
                 These genes form the common mutation and numeric-CNA measurement core used for
-                development and descriptive profile frequencies. BALL retains selected alterations
-                and pairs from this core; inclusion here does not mean that every gene is a BALL input.
+                development and descriptive profile frequencies. BETO retains selected alterations
+                and pairs from this core; inclusion here does not mean that every gene is a BETO input.
                 Use your browser's Find command to locate a gene symbol.
               </p>
               <ul class="core-gene-list" aria-label="Shared mutation and CNA core genes">
@@ -514,7 +514,7 @@
             <div class="concept-example">
               <div class="label">How it works</div>
               <p style="margin: 0; font-size: 0.82rem; color: var(--mp-ink-soft); line-height: 1.5;">
-                BALL predicts only the 23 broad tumor groups. Detailed tumor-type prediction
+                BETO predicts only the 23 broad tumor groups. Detailed tumor-type prediction
                 is disabled. The expanded rows show descriptive mutation/CNA single-event
                 counts, frequencies, fold enrichments and q-values—not detailed tumor-type
                 probabilities or likelihoods. SV and combination frequencies are not available there.
@@ -538,7 +538,7 @@
           <ol class="walkthrough-steps">
             <li>
               <strong>Tumor type name</strong> and <strong>posterior percentage</strong>
-              appear at the top. This is BALL's posterior-predictive score for that broad
+              appear at the top. This is BETO's posterior-predictive score for that broad
               tumor class under the frozen development model, given the positive alterations entered.
             </li>
             <li>

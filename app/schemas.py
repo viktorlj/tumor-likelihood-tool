@@ -30,7 +30,7 @@ class StructuralVariantInput(BaseModel):
     """Positive structural-variant anchor provided by the user."""
 
     kind: Literal["sv"] = "sv"
-    gene: str = Field(..., min_length=1, description="One of BALL's 12 SV anchor genes")
+    gene: str = Field(..., min_length=1, description="One of BETO's 12 SV anchor genes")
 
 
 AlterationInput = Annotated[

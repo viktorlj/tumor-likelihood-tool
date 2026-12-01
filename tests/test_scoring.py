@@ -35,7 +35,7 @@ def test_gene_fallback_when_allele_missing(synthetic_data_dir) -> None:
     assert tumor_top["class_name"] == "T2"
 
 
-def test_pair_evidence_uses_frozen_ball_pair_identity(synthetic_data_dir) -> None:
+def test_pair_evidence_uses_frozen_beto_pair_identity(synthetic_data_dir) -> None:
     model = TumorLikelihoodModel.from_data_dir(synthetic_data_dir)
     response = model.predict(
         alterations=[
@@ -62,7 +62,7 @@ def test_positive_sv_anchor_is_supported(synthetic_data_dir) -> None:
     assert response["input_normalized"][0]["kind"] == "sv"
 
 
-def test_frozen_ball_layout_has_features_before_intercept(synthetic_data_dir) -> None:
+def test_frozen_beto_layout_has_features_before_intercept(synthetic_data_dir) -> None:
     model = TumorLikelihoodModel.from_data_dir(synthetic_data_dir)
     response = model.predict(
         alterations=[MutationInput(gene="BRAF", protein="p.V600E")],
@@ -70,13 +70,13 @@ def test_frozen_ball_layout_has_features_before_intercept(synthetic_data_dir) ->
         include_evidence=True,
     )
 
-    ball = model.artifacts.ball
-    gene_index = ball.feature_to_index["MUT_GENE|BRAF"]
-    allele_index = ball.feature_to_index["MUT_ALLELE|BRAF|p.V600E"]
+    beto = model.artifacts.beto
+    gene_index = beto.feature_to_index["MUT_GENE|BRAF"]
+    allele_index = beto.feature_to_index["MUT_ALLELE|BRAF|p.V600E"]
     expected_logits = (
-        ball.draws[:, :, -1]
-        + ball.draws[:, :, gene_index]
-        + ball.draws[:, :, allele_index]
+        beto.draws[:, :, -1]
+        + beto.draws[:, :, gene_index]
+        + beto.draws[:, :, allele_index]
     )
     expected = np.exp(expected_logits - expected_logits.max(axis=1, keepdims=True))
     expected = (expected / expected.sum(axis=1, keepdims=True)).mean(axis=0)
@@ -85,7 +85,7 @@ def test_frozen_ball_layout_has_features_before_intercept(synthetic_data_dir) ->
         item["posterior"]
         for item in sorted(
             response["results"]["tumor"]["rankings"],
-            key=lambda item: ball.classes.index(item["class_name"]),
+            key=lambda item: beto.classes.index(item["class_name"]),
         )
     ])
     np.testing.assert_allclose(observed, expected)

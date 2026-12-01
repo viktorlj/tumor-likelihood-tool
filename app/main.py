@@ -84,7 +84,7 @@ def create_app(
     app = FastAPI(
         title="GENIE Tumor Likelihood Tool",
         version="0.1.0",
-        summary="BALL tumor-type likelihood ranking from positive molecular evidence.",
+        summary="BETO tumor-type likelihood ranking from positive molecular evidence.",
         lifespan=lifespan,
     )
 
@@ -105,7 +105,7 @@ def create_app(
         return app.state.model
 
     def tutorial_context() -> dict[str, object]:
-        """Read current release metadata without loading the full BALL model."""
+        """Read current release metadata without loading the full BETO model."""
         manifest_path = app.state.data_dir / "build_manifest.json"
         catalog_path = app.state.data_dir / "event_catalog.json"
         try:
@@ -457,7 +457,7 @@ def create_app(
         notes.insert(
             0,
             "These are descriptive frequencies and within-parent fold enrichments; "
-            "BALL does not produce detailed tumor-type predictions or likelihoods.",
+            "BETO does not produce detailed tumor-type predictions or likelihoods.",
         )
         notes.append(
             "Only submitted mutation/CNA single alterations are shown; combination "
@@ -514,7 +514,7 @@ def create_app(
 
     @app.post("/api/v1/predict", response_model=PredictResponse)
     async def predict(payload: PredictRequest) -> PredictResponse:
-        """Score positive molecular evidence with BALL at the broad-tumor level."""
+        """Score positive molecular evidence with BETO at the broad-tumor level."""
         loaded_model = get_model()
 
         try:

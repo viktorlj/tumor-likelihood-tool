@@ -118,6 +118,6 @@
     }
   ],
   "level": "tumor",
-  "prior_definition": "Jeffreys-smoothed development class frequencies frozen with BALL",
+  "prior_definition": "Jeffreys-smoothed development class frequencies frozen with BETO",
   "total_samples": 70675
 }

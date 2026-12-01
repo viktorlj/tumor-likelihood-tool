@@ -1,24 +1,30 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="static/beto_logo_dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="static/beto_logo.svg">
+  <img alt="BETO — Bayesian Estimation of Tissue-of-Origin" src="static/beto_logo.svg" width="460">
+</picture>
+
 # Tumor Likelihood Tool
 
-A research tumor-type likelihood ranking tool powered by BALL, a normal-prior Bayesian multinomial regression fitted to positive molecular evidence from targeted panel sequencing.
+A research tumor-type likelihood ranking tool powered by BETO, a normal-prior Bayesian multinomial regression fitted to positive molecular evidence from targeted panel sequencing.
 
-BALL was trained on the **70,675-patient** development partition and ranks **23 broad tumor classes**. Its 3,558 inputs comprise selected mutation/CNA singles, exactly 12 positive-only structural-variant anchor singles, and mutation–mutation, mutation–CNA, and CNA–CNA pairs. The shared-core profile views use the same development partition and fixed 278-gene set.
+BETO was trained on the **70,675-patient** development partition and ranks **23 broad tumor classes**. Its 3,558 inputs comprise selected mutation/CNA singles, exactly 12 positive-only structural-variant anchor singles, and mutation–mutation, mutation–CNA, and CNA–CNA pairs. The shared-core profile views use the same development partition and fixed 278-gene set.
 
 ## How It Works
 
 Enter mutations (e.g., `BRAF p.V600E`) and/or copy number alterations (e.g., `CDKN2A DeepDeletion`). The tool:
 
-1. Maps submitted positive events to the frozen BALL feature vocabulary
+1. Maps submitted positive events to the frozen BETO feature vocabulary
 2. Activates selected pair terms when both constituent events are present
 3. Averages class probabilities across 256 diagonal-Laplace posterior draws
 4. Returns ranked broad tumor classes with descriptive shared-core frequencies
 
-BALL predicts only the 23 broad tumor classes. Eligible Detailed Tumor Type views are descriptive and do not produce detailed tumor-type probabilities.
+BETO predicts only the 23 broad tumor classes. Eligible Detailed Tumor Type views are descriptive and do not produce detailed tumor-type probabilities.
 
 ## Caveats
 
 1. **For research use only.** Not for diagnosis, treatment selection, external validation, or clinical use.
-2. The 7,853-patient evaluation is a same-source held-out internal test set. BALL was evaluated without test-set tuning or recalibration; it is not prospective or external validation.
+2. The 7,853-patient evaluation is a same-source held-out internal test set. BETO was evaluated without test-set tuning or recalibration; it is not prospective or external validation.
 3. Omitted measurements are not encoded as observed negative evidence. Structural variants are positive-only anchors, and no SV-containing pair is a model input.
 
 ## Quick Start
@@ -52,7 +58,7 @@ Then open http://localhost:8000.
 
 Returns descriptive event/callable counts, frequencies, within-parent fold enrichments,
 and q-values for submitted mutation/CNA singles across the eligible detailed tumor types
-under a broad class. It does not return BALL predictions, posteriors, or likelihoods.
+under a broad class. It does not return BETO predictions, posteriors, or likelihoods.
 
 ### `GET /api/v1/meta`
 
@@ -68,10 +74,10 @@ Pre-built data files in `data/` contain the enrichment evidence:
 
 | File | Description |
 |------|-------------|
-| `ball_model.npz` | Compact float32 deployment copy of the frozen BALL posterior draws |
+| `beto_model.npz` | Compact float32 deployment copy of the frozen BETO posterior draws |
 | `evidence_tumor.parquet` | Shared-core broad-tumor frequency and enrichment rows |
 | `evidence_detailed.parquet` | Descriptive Detailed Tumor Type rows |
-| `priors_tumor.json` | Frozen Jeffreys-smoothed BALL class priors |
+| `priors_tumor.json` | Frozen Jeffreys-smoothed BETO class priors |
 | `priors_detailed.json` | Descriptive eligible detailed-type proportions |
 | `event_catalog.json` | Supported shared-core and model feature inventory |
 | `tumor_mapping.json` | Broad tumor to eligible descriptive detailed-type mapping |

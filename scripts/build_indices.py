@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the validated BALL model and shared-core profile tables for the web app."""
+"""Export the validated BETO model and shared-core profile tables for the web app."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def build(output_dir: Path, analysis_root: Path) -> dict[str, object]:
     ]
     missing = [str(path) for path in required if not path.exists()]
     require(not missing, f"Missing source artifacts: {', '.join(missing)}")
-    require(file_sha256(model_source) == EXPECTED_MODEL_SHA256, "Final BALL model hash changed")
+    require(file_sha256(model_source) == EXPECTED_MODEL_SHA256, "Final BETO model hash changed")
     require(
         file_sha256(profile_source / "manifest.json") == EXPECTED_PROFILE_MANIFEST_SHA256,
         "Shared-core web profile manifest hash changed",
@@ -79,7 +79,7 @@ def build(output_dir: Path, analysis_root: Path) -> dict[str, object]:
             "Shared-core web profile validation did not pass")
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    public_model = output_dir / "ball_model.npz"
+    public_model = output_dir / "beto_model.npz"
     with np.load(model_source) as source:
         classes = np.asarray(source["classes"])
         priors = np.asarray(source["priors"], dtype=np.float64)
@@ -112,14 +112,14 @@ def build(output_dir: Path, analysis_root: Path) -> dict[str, object]:
     profile_counts = {row["class_name"]: int(row["sample_count"])
                       for row in profile_priors["classes"]}
     require(tuple(profile_counts) == tuple(str(value) for value in classes),
-            "Profile and BALL class order differ")
+            "Profile and BETO class order differ")
     require(np.array_equal(class_counts, [profile_counts[str(value)] for value in classes]),
-            "Profile and BALL class counts differ")
+            "Profile and BETO class counts differ")
     tumor_priors = {
         "level": "tumor",
         "class_column": "tumor_type",
         "total_samples": int(class_counts.sum()),
-        "prior_definition": "Jeffreys-smoothed development class frequencies frozen with BALL",
+        "prior_definition": "Jeffreys-smoothed development class frequencies frozen with BETO",
         "classes": [
             {
                 "class_name": str(name),
@@ -167,7 +167,7 @@ def build(output_dir: Path, analysis_root: Path) -> dict[str, object]:
             "Profile source does not contain the fixed 278-gene shared core")
     sv_anchors = [feature.split("|")[1] for feature in feature_ids if feature.startswith("SV|")]
     event_catalog = {
-        "model": "BALL",
+        "model": "BETO",
         "shared_gene_set_size": len(set(mutation_genes) | set(cna_genes)),
         "mutation_genes": mutation_genes,
         "cna_genes": cna_genes,
@@ -187,9 +187,9 @@ def build(output_dir: Path, analysis_root: Path) -> dict[str, object]:
     heldout = json.loads((model_report / "heldout_summary.json").read_text())
     diagnostics = json.loads((model_report / "fit_diagnostics.json").read_text())
     manifest = {
-        "model_version": "BALL-20260921",
+        "model_version": "BETO-20260921",
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "reader_facing_model_name": "BALL",
+        "reader_facing_model_name": "BETO",
         "model_source_run": MODEL_RUN,
         "profile_source_run": PROFILE_RUN,
         "source_hashes": {
@@ -197,7 +197,7 @@ def build(output_dir: Path, analysis_root: Path) -> dict[str, object]:
             "profile_manifest_json": EXPECTED_PROFILE_MANIFEST_SHA256,
         },
         "public_artifact": {
-            "ball_model_sha256": file_sha256(public_model),
+            "beto_model_sha256": file_sha256(public_model),
             "storage_dtype": "float32",
             "source_dtype": "float64",
             "maximum_absolute_coefficient_rounding_error": max_abs_error,
