@@ -89,11 +89,18 @@ h1 { font-size: var(--mp-fs-xl); line-height: 1.2; margin: 8px 0; }
 .result-card.no-details { cursor: default; }
 
 .result-header { align-items: baseline; }
-.class-name { font-weight: 700; }
-.posterior { color: var(--mp-accent); font-weight: 700; }
+.class-name { font-weight: 600; }
+.posterior {
+  font-family: var(--mp-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--mp-accent);
+  font-weight: 600;
+}
 
 .score-meta {
   margin-top: 6px;
+  font-family: var(--mp-mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.83rem;
 }
 
@@ -148,9 +155,9 @@ h1 { font-size: var(--mp-fs-xl); line-height: 1.2; margin: 8px 0; }
 .detail-subtype {
   padding: var(--mp-space-sm) 10px;
   margin-bottom: 6px;
-  border: 1px solid #ece8dc;
+  border: 1px solid var(--mp-border);
   border-radius: var(--mp-radius-sm);
-  background: #faf9f5;
+  background: var(--mp-bg-1);
 }
 
 .detail-subtype-name { font-weight: 600; font-size: 0.88rem; }

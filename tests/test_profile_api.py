@@ -232,5 +232,5 @@ class TestPageRoutes:
         assert resp.text.count('class="core-gene"') == 278
         assert ">ABL1</li>" in resp.text
         assert ">ZRSR2</li>" in resp.text
-        assert "/static/app.css?v=5" in resp.text
+        assert "/static/app.css?v=6" in resp.text
         assert "var(--accent)" not in resp.text
