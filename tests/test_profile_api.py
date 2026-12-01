@@ -203,19 +203,24 @@ class TestPageRoutes:
         resp = client.get("/")
         assert resp.status_code == 200
         assert "mp-nav" in resp.text
-        assert "AACR GENIE · BETO" in resp.text
+        assert "BETO — Bayesian Estimation of Tissue-of-Origin" in resp.text
+        assert "/static/beto_icon.svg" in resp.text
         assert "/static/beto_logo.svg" in resp.text
+        assert "GENIE Tumor Likelihood" not in resp.text
         assert "BALL" not in resp.text
 
     def test_beto_logo_asset_is_served(self, client: TestClient) -> None:
-        resp = client.get("/static/beto_logo.svg")
-        assert resp.status_code == 200
-        assert resp.headers["content-type"].startswith("image/svg+xml")
+        for asset in ("/static/beto_logo.svg", "/static/beto_icon.svg"):
+            resp = client.get(asset)
+            assert resp.status_code == 200
+            assert resp.headers["content-type"].startswith("image/svg+xml")
 
     def test_tutorial_has_navbar(self, client: TestClient) -> None:
         resp = client.get("/tutorial")
         assert resp.status_code == 200
         assert "mp-nav" in resp.text
+        assert "/static/beto_icon.svg" in resp.text
+        assert "GENIE Tumor Likelihood" not in resp.text
         assert "BETO-20260921" in resp.text
         assert "BALL" not in resp.text
         assert "3,558 selected input features" in resp.text
@@ -227,5 +232,5 @@ class TestPageRoutes:
         assert resp.text.count('class="core-gene"') == 278
         assert ">ABL1</li>" in resp.text
         assert ">ZRSR2</li>" in resp.text
-        assert "/static/app.css?v=4" in resp.text
+        assert "/static/app.css?v=5" in resp.text
         assert "var(--accent)" not in resp.text

@@ -1,5 +1,14 @@
 <nav class="mp-nav">
-  <a href="/" class="mp-nav-brand">GENIE Tumor Likelihood</a>
+  <a href="/" class="mp-nav-brand" aria-label="BETO — Bayesian Estimation of Tissue-of-Origin">
+    <img
+      src="/static/beto_icon.svg"
+      alt=""
+      class="mp-nav-logo"
+      width="376"
+      height="366"
+    />
+    <span class="mp-nav-brand-text">BETO</span>
+  </a>
   <div class="mp-nav-links">
     <a href="/" class="mp-nav-link {% if active_page == 'home' %}active{% endif %}">Predict</a>
     <a href="/tumor-profile" class="mp-nav-link {% if active_page == 'tumor-profile' %}active{% endif %}">Tumor Profiles</a>

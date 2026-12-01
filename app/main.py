@@ -82,7 +82,7 @@ def create_app(
         task.cancel()
 
     app = FastAPI(
-        title="GENIE Tumor Likelihood Tool",
+        title="BETO — Bayesian Estimation of Tissue-of-Origin",
         version="0.1.0",
         summary="BETO tumor-type likelihood ranking from positive molecular evidence.",
         lifespan=lifespan,
@@ -191,7 +191,7 @@ def create_app(
         return templates.TemplateResponse(
             request=request,
             name="index.html",
-            context={"title": "GENIE Tumor Likelihood Tool", "active_page": "home"},
+            context={"title": "BETO — Bayesian Estimation of Tissue-of-Origin", "active_page": "home"},
         )
 
     @app.get("/tutorial", response_class=HTMLResponse)

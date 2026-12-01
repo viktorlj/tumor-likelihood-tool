@@ -26,7 +26,7 @@
   flex-shrink: 0;
 }
 
-h1 { font-size: var(--mp-fs-xl); margin: 8px 0; }
+h1 { font-size: var(--mp-fs-xl); line-height: 1.2; margin: 8px 0; }
 
 .tutorial-link {
   color: var(--mp-accent);

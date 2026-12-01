@@ -17,11 +17,23 @@
 }
 
 .mp-nav-brand {
-  font-family: var(--mp-mono);
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   color: var(--mp-ink);
   text-decoration: none;
-  font-size: 1rem;
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.mp-nav-logo {
+  display: block;
+  height: 30px;
+  width: auto;
+  flex-shrink: 0;
 }
 
 .mp-nav-links {
